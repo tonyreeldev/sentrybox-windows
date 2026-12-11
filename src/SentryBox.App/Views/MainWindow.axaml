@@ -1,0 +1,178 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:SentryBox.App.ViewModels"
+        xmlns:core="using:SentryBox.Core"
+        x:Class="SentryBox.App.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="SentryBox" Width="1100" Height="700" MinWidth="760" MinHeight="460">
+  <Window.Styles>
+    <Style Selector="Ellipse.dot">
+      <Setter Property="Width" Value="8" />
+      <Setter Property="Height" Value="8" />
+      <Setter Property="Fill" Value="{StaticResource Outline}" />
+    </Style>
+    <Style Selector="Ellipse.dot.online">
+      <Setter Property="Fill" Value="{StaticResource Success}" />
+    </Style>
+    <Style Selector="Ellipse.dot.offline">
+      <Setter Property="Fill" Value="{StaticResource Error}" />
+    </Style>
+    <Style Selector="Border.badge">
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="4,0" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Border.badge > TextBlock">
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+  </Window.Styles>
+
+  <Grid ColumnDefinitions="330,*">
+    <!-- Barra lateral -->
+    <Border Grid.Column="0" Background="{StaticResource SurfaceLow}"
+            BorderBrush="{StaticResource OutlineVariant}" BorderThickness="0,0,1,0">
+      <DockPanel Margin="14">
+        <StackPanel DockPanel.Dock="Top" Spacing="10">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Classes="primary" Content="+ Nuevo">
+              <Button.Flyout>
+                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                  <MenuItem Header="Linux (SSH)" Click="OnNewLinux" />
+                  <MenuItem Header="Windows (VNC)" Click="OnNewVnc" />
+                  <MenuItem Header="Windows (RDP)" Click="OnNewRdp" />
+                </MenuFlyout>
+              </Button.Flyout>
+            </Button>
+            <StackPanel>
+              <TextBlock Classes="title" Text="SentryBox" />
+              <TextBlock Classes="muted" FontSize="12" Text="{Binding Summary}" />
+            </StackPanel>
+          </DockPanel>
+          <TextBox PlaceholderText="Buscar por nombre, host o grupo (Ctrl+K)" Text="{Binding Search}" x:Name="SearchBox" />
+          <ItemsControl ItemsSource="{Binding Chips}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:FilterChipViewModel">
+                <ToggleButton Classes="chip" Margin="0,0,6,6" IsChecked="{Binding IsSelected, Mode=OneWay}"
+                              Command="{Binding SelectCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="5">
+                    <TextBlock Text="{Binding Label}" />
+                    <TextBlock Text="{Binding Count}" Opacity="0.7" />
+                  </StackPanel>
+                </ToggleButton>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding StatusOptions}" SelectedItem="{Binding StatusFilter}">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="core:StatusFilter">
+                <TextBlock Text="{Binding Converter={x:Static vm:Labels.Status}}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </StackPanel>
+
+        <TextBlock DockPanel.Dock="Bottom" Classes="muted" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"
+                   Text="{Binding SecretsNotice}" IsVisible="{Binding SecretsNotice, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+        <Panel Margin="0,10,0,0">
+          <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding EmptyMessage}"
+                     IsVisible="{Binding EmptyMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <ListBox ItemsSource="{Binding Entries}" SelectedItem="{Binding SelectedEntry}" Background="Transparent">
+            <ListBox.DataTemplates>
+              <DataTemplate DataType="vm:GroupHeaderViewModel">
+                <DockPanel Margin="0,8,0,2" IsHitTestVisible="False">
+                  <TextBlock DockPanel.Dock="Right" Classes="section" Text="{Binding Detail}" />
+                  <TextBlock Classes="section" Text="{Binding Title}" />
+                </DockPanel>
+              </DataTemplate>
+              <DataTemplate DataType="vm:ServerItemViewModel">
+                <DockPanel>
+                  <Ellipse DockPanel.Dock="Left" Classes="dot" Classes.online="{Binding IsOnline}"
+                           Classes.offline="{Binding IsOffline}" Margin="0,0,10,0" VerticalAlignment="Center" />
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
+                    <Border Classes="badge" BorderBrush="{StaticResource ConnSsh}" IsVisible="{Binding HasSsh}">
+                      <TextBlock Text="SSH" Foreground="{StaticResource ConnSsh}" />
+                    </Border>
+                    <Border Classes="badge" BorderBrush="{StaticResource ConnVnc}" IsVisible="{Binding HasVnc}">
+                      <TextBlock Text="VNC" Foreground="{StaticResource ConnVnc}" />
+                    </Border>
+                    <Border Classes="badge" BorderBrush="{StaticResource ConnRdp}" IsVisible="{Binding HasRdp}">
+                      <TextBlock Text="RDP" Foreground="{StaticResource ConnRdp}" />
+                    </Border>
+                  </StackPanel>
+                  <StackPanel>
+                    <TextBlock Text="{Binding Name}" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="muted" FontSize="11" Text="{Binding Host}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </DockPanel>
+              </DataTemplate>
+            </ListBox.DataTemplates>
+          </ListBox>
+        </Panel>
+      </DockPanel>
+    </Border>
+
+    <!-- Detalle -->
+    <Panel Grid.Column="1" Margin="28,24">
+      <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6"
+                  IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNull}}">
+        <TextBlock Classes="title" HorizontalAlignment="Center" Text="Elige un servidor" />
+        <TextBlock Classes="muted" HorizontalAlignment="Center" Text="o agrega uno con «+ Nuevo»." />
+      </StackPanel>
+
+      <StackPanel Spacing="14" IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <TextBlock Foreground="{StaticResource Error}" TextWrapping="Wrap" Text="{Binding Error}"
+                   IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+            <Button Content="Comprobar" Command="{Binding RefreshCommand}" />
+            <Button Content="Editar" Click="OnEdit" />
+            <Button Content="Eliminar" Command="{Binding RequestDeleteCommand}" />
+          </StackPanel>
+          <StackPanel Spacing="2">
+            <TextBlock Classes="title" FontSize="24" Text="{Binding Selected.Name}" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Ellipse Classes="dot" Classes.online="{Binding Selected.IsOnline}"
+                       Classes.offline="{Binding Selected.IsOffline}" VerticalAlignment="Center" />
+              <TextBlock Classes="muted" Text="{Binding Selected.StatusLabel}" />
+              <TextBlock Classes="muted" Text="·" />
+              <TextBlock Classes="muted" Text="{Binding Selected.OsLabel}" />
+              <TextBlock Classes="muted" Text="· Vigilado" IsVisible="{Binding Selected.Watch}" />
+            </StackPanel>
+          </StackPanel>
+        </DockPanel>
+
+        <Border Background="{StaticResource Error}" Opacity="0.95" CornerRadius="8" Padding="14,10"
+                IsVisible="{Binding ConfirmingDelete}">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+              <Button Content="Cancelar" Command="{Binding CancelDeleteCommand}" />
+              <Button Content="Eliminar" Command="{Binding ConfirmDeleteCommand}" />
+            </StackPanel>
+            <TextBlock Foreground="Black" VerticalAlignment="Center" TextWrapping="Wrap"
+                       Text="¿Eliminar este servidor y sus contraseñas guardadas?" />
+          </DockPanel>
+        </Border>
+
+        <Border Background="{StaticResource SurfaceContainer}" CornerRadius="10" Padding="16">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="section" Text="ACCESOS" />
+            <ItemsControl ItemsSource="{Binding Selected.Accesses}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <TextBlock Text="{Binding}" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" Margin="0,2" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+        <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                   Text="Terminal, archivos, monitor, VNC y RDP llegan en los próximos pasos del port." />
+      </StackPanel>
+    </Panel>
+  </Grid>
+</Window>

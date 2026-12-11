@@ -1,0 +1,59 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="SentryBox.App.App"
+             RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <!-- Mismos colores que la versión de Mac (Theme.swift). -->
+    <SolidColorBrush x:Key="Primary" Color="#FB923C" />
+    <SolidColorBrush x:Key="OnPrimary" Color="#1A120B" />
+    <SolidColorBrush x:Key="Surface" Color="#14161D" />
+    <SolidColorBrush x:Key="SurfaceLow" Color="#181B24" />
+    <SolidColorBrush x:Key="SurfaceContainer" Color="#232734" />
+    <SolidColorBrush x:Key="SurfaceHigh" Color="#2A2F3E" />
+    <SolidColorBrush x:Key="OnSurface" Color="#F3F4F6" />
+    <SolidColorBrush x:Key="OnSurfaceVariant" Color="#A1A7B8" />
+    <SolidColorBrush x:Key="Outline" Color="#5A6175" />
+    <SolidColorBrush x:Key="OutlineVariant" Color="#2E3342" />
+    <SolidColorBrush x:Key="Success" Color="#22C55E" />
+    <SolidColorBrush x:Key="Error" Color="#F87171" />
+    <SolidColorBrush x:Key="Warning" Color="#F59E0B" />
+    <SolidColorBrush x:Key="ConnSsh" Color="#FB923C" />
+    <SolidColorBrush x:Key="ConnVnc" Color="#E879F9" />
+    <SolidColorBrush x:Key="ConnRdp" Color="#60A5FA" />
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Dark" Accent="#FB923C" RegionColor="#14161D" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
+    <Style Selector="Window">
+      <Setter Property="Background" Value="{StaticResource Surface}" />
+      <Setter Property="Foreground" Value="{StaticResource OnSurface}" />
+    </Style>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="Foreground" Value="{StaticResource OnSurfaceVariant}" />
+    </Style>
+    <Style Selector="TextBlock.title">
+      <Setter Property="FontSize" Value="20" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.section">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{StaticResource OnSurfaceVariant}" />
+    </Style>
+    <Style Selector="Button.primary">
+      <Setter Property="Background" Value="{StaticResource Primary}" />
+      <Setter Property="Foreground" Value="{StaticResource OnPrimary}" />
+    </Style>
+    <Style Selector="ToggleButton.chip">
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="9,3" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Background" Value="{StaticResource SurfaceLow}" />
+      <Setter Property="BorderBrush" Value="{StaticResource OutlineVariant}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+  </Application.Styles>
+</Application>

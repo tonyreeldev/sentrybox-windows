@@ -22,8 +22,15 @@ credencial). Nombre de cuenta igual que en Mac.
          `WindowsCredentialStore` (Administrador de credenciales, una credencial «SentryBox/<UUID>-ssh» por
          contraseña). 50 pruebas xUnit.
    - [ ] Probar `WindowsCredentialStore` en Windows (`dotnet test` agrega sus casos solo en Windows).
-   - [ ] SentryBox.App (Avalonia): ventana con la lista agrupada, búsqueda, fichas de filtro, estado en línea,
-         formulario de servidor.
+   - [x] `ServerDraft` (formulario, mismos mensajes que Mac) y `ServerCatalog` (guardar/borrar con contraseñas).
+   - [x] SentryBox.App (Avalonia 12.2.1 + CommunityToolkit.Mvvm): lista agrupada, búsqueda (Ctrl+K), fichas
+         SSH/VNC/RDP con cantidad, filtro de estado, punto en línea (cada 30 s), detalle con accesos,
+         formulario nuevo/editar, eliminar con confirmación. Colores de la versión de Mac. 11 pruebas de ViewModels.
+   - [ ] Probar la app en Windows: `dotnet run --project src/SentryBox.App` (lee %APPDATA%\SentryBox\servers.json;
+         se puede copiar el servers.json de la Mac). Revisar aspecto, contraseñas en el Administrador de credenciales.
+
+Variables para desarrollo: `SENTRYBOX_SERVERS=<ruta>` (otra lista), `SENTRYBOX_SELECT=<nombre>` (abrir con ese
+servidor elegido). En Mac la app corre con contraseñas solo en memoria.
 2. SSH (terminal) + huellas + importar ~/.ssh/config
 3. RDP con mstsc
 4. Monitor

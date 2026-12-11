@@ -1,8 +1,10 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/SentryBox.App/SentryBox.App.csproj" />
     <Project Path="src/SentryBox.Core/SentryBox.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/SentryBox.App.Tests/SentryBox.App.Tests.csproj" />
     <Project Path="tests/SentryBox.Core.Tests/SentryBox.Core.Tests.csproj" />
   </Folder>
 </Solution>
