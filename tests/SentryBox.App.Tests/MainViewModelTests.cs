@@ -37,6 +37,37 @@ public sealed class MainViewModelTests : IDisposable
         vm.Entries.OfType<GroupHeaderViewModel>().Select(h => h.Title).ToList();
 
     [Fact]
+    public void FormOffersExistingGroups()
+    {
+        var vm = Make(Prod, Desk, Nas, Prod with { Id = Guid.NewGuid(), Name = "app-dev", Group = "oficina" });
+        Assert.Equal(["Clientes", "Oficina"], vm.CreateForm(NewServerKind.LinuxSsh).GroupOptions);
+    }
+
+    [Fact]
+    public void AccessesRevealSavedPasswordUntilAnotherServer()
+    {
+        _secrets.Set("vnc-secreta", SecretAccounts.Account(Desk.Id, SecretKind.Vnc));
+        var desk = Desk with { Vnc = new VncAccess(5900, true) };
+        var vm = Make(Prod, desk);
+        vm.SelectedEntry = vm.Entries.OfType<ServerItemViewModel>().Single(i => i.Name == "Servidor 30");
+
+        var lines = vm.Selected!.Accesses;
+        Assert.True(lines[0].CanReveal);                        // VNC con contraseña lleva ojo
+        Assert.False(lines[1].CanReveal);                       // RDP no
+        var vnc = lines.Single(l => l.CanReveal);
+        Assert.Equal("", vnc.Secret);
+        vnc.IsRevealed = true;
+        Assert.Equal("vnc-secreta", vnc.Secret);
+
+        vm.Load();                                              // refresco de la lista: sigue a la vista
+        Assert.Equal("vnc-secreta", vm.Selected!.Accesses.Single(l => l.CanReveal).Secret);
+
+        vm.SelectedEntry = vm.Entries.OfType<ServerItemViewModel>().Single(i => i.Name == "app-prod");
+        vm.SelectedEntry = vm.Entries.OfType<ServerItemViewModel>().Single(i => i.Name == "Servidor 30");
+        Assert.False(vm.Selected!.Accesses.Single(l => l.CanReveal).IsRevealed);
+    }
+
+    [Fact]
     public void LoadsGroupedWithCounts()
     {
         var vm = Make(Prod, Desk, Nas);

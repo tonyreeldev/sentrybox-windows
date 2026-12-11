@@ -631,8 +631,16 @@
                 <TextBlock Classes="section" Text="ACCESOS" />
                 <ItemsControl ItemsSource="{Binding Selected.Accesses}">
                   <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="x:String">
-                      <TextBlock Classes="mono" FontSize="13" Text="{Binding}" Margin="0,3" />
+                    <DataTemplate x:DataType="vm:AccessLineViewModel">
+                      <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,1">
+                        <TextBlock Classes="mono" FontSize="13" Text="{Binding Text}" VerticalAlignment="Center" />
+                        <ToggleButton IsVisible="{Binding CanReveal}" IsChecked="{Binding IsRevealed}"
+                                      Padding="4,2" VerticalAlignment="Center" ToolTip.Tip="{Binding RevealTip}">
+                          <TextBlock Classes="icon" FontSize="15" Text="{x:Static app:Icons.Visibility}" />
+                        </ToggleButton>
+                        <SelectableTextBlock Classes="mono" FontSize="13" Text="{Binding Secret}" IsVisible="{Binding IsRevealed}"
+                                             Foreground="{StaticResource Primary}" VerticalAlignment="Center" />
+                      </StackPanel>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>

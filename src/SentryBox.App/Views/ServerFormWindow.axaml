@@ -96,7 +96,8 @@
             <TextBlock Classes="label" Text="Nombre" />
             <TextBox Text="{Binding Name}" PlaceholderText="p. ej. app-prod" />
             <TextBlock Classes="label" Text="Grupo" />
-            <TextBox Text="{Binding Group}" PlaceholderText="p. ej. Oficina" />
+            <ComboBox IsEditable="True" Text="{Binding Group}" ItemsSource="{Binding GroupOptions}"
+                      PlaceholderText="Elige uno o escribe uno nuevo (p. ej. Oficina)" HorizontalAlignment="Stretch" />
             <TextBlock Classes="label" Text="Host o IP" />
             <TextBox Text="{Binding Host}" PlaceholderText="192.168.1.10" />
             <TextBlock Classes="label" Text="Sistema" />
@@ -134,7 +135,14 @@
               </ComboBox>
               <StackPanel IsVisible="{Binding UsesPassword}">
                 <TextBlock Classes="label" Text="Contraseña" />
-                <TextBox Text="{Binding SshPassword}" PasswordChar="•" PlaceholderText="{Binding PasswordHint}" />
+                <DockPanel>
+                  <ToggleButton DockPanel.Dock="Right" Margin="6,0,0,0" x:Name="RevealSshPassword"
+                                ToolTip.Tip="Mostrar u ocultar la contraseña">
+                    <TextBlock Classes="icon" FontSize="16" Text="{x:Static app:Icons.Visibility}" />
+                  </ToggleButton>
+                  <TextBox Text="{Binding SshPassword}" PasswordChar="*" PlaceholderText="{Binding PasswordHint}"
+                           RevealPassword="{Binding #RevealSshPassword.IsChecked}" />
+                </DockPanel>
               </StackPanel>
               <StackPanel IsVisible="{Binding UsesKey}">
                 <TextBlock Classes="label" Text="Clave privada" />
@@ -166,7 +174,14 @@
                 </StackPanel>
               </Grid>
               <TextBlock Classes="label" Text="Contraseña" />
-              <TextBox Text="{Binding VncPassword}" PasswordChar="•" PlaceholderText="{Binding PasswordHint}" />
+              <DockPanel>
+                  <ToggleButton DockPanel.Dock="Right" Margin="6,0,0,0" x:Name="RevealVncPassword"
+                                ToolTip.Tip="Mostrar u ocultar la contraseña">
+                    <TextBlock Classes="icon" FontSize="16" Text="{x:Static app:Icons.Visibility}" />
+                  </ToggleButton>
+                  <TextBox Text="{Binding VncPassword}" PasswordChar="*" PlaceholderText="{Binding PasswordHint}"
+                           RevealPassword="{Binding #RevealVncPassword.IsChecked}" />
+                </DockPanel>
             </StackPanel>
           </StackPanel>
         </Border>

@@ -21,6 +21,9 @@ public sealed partial class ServerFormViewModel(
     public IReadOnlyList<SshAuthKind> AuthOptions { get; } = Enum.GetValues<SshAuthKind>();
     public IReadOnlyList<RdpSize> RdpSizeOptions { get; } = Enum.GetValues<RdpSize>();
 
+    /// <summary>Grupos ya usados por otros servidores, para elegirlos de la lista (también se puede escribir uno nuevo).</summary>
+    public IReadOnlyList<string> GroupOptions { get; init; } = [];
+
     [ObservableProperty] public partial string? Error { get; private set; }
 
     public string Name { get => draft.Name; set => Set(draft.Name, value, v => draft.Name = v); }

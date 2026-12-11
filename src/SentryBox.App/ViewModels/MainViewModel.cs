@@ -14,6 +14,8 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly SshSessionPool? _pool;
     private readonly Dictionary<Guid, ServerHealth> _health = [];
     private readonly Dictionary<Guid, ServerMonitorViewModel> _monitors = [];
+    /// <summary>Contraseñas a la vista en «Accesos»: sobrevive a los refrescos de la lista; se oculta al cambiar de servidor.</summary>
+    private readonly SecretReveal _reveal = new();
 
     /// <summary>Avisos de los servidores vigilados (disco, CPU, RAM, «no responde»).</summary>
     public Core.Monitor.AlertCenter? Alerts { get; }
@@ -277,6 +279,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     partial void OnSelectedChanged(ServerItemViewModel? value)
     {
+        _reveal.Keep(value?.Server.Id);
+        value?.SyncReveal();
         OnPropertyChanged(nameof(IsHome));
         OnPropertyChanged(nameof(CanOpenFiles));
         OnPropertyChanged(nameof(CanOpenTerminal));
@@ -466,14 +470,14 @@ public sealed partial class MainViewModel : ObservableObject
             Entries.Add(new GroupHeaderViewModel(g.Group, g.Servers.Count, g.Servers.Count(s => StatusOf(s).IsOnline)));
             foreach (var s in g.Servers)
             {
-                var item = new ServerItemViewModel(s, StatusOf(s), MonitorOf(s));
+                var item = new ServerItemViewModel(s, StatusOf(s), MonitorOf(s), _catalog.Secrets, _reveal);
                 if (s.Id == _selectedId) selected = item;
                 Entries.Add(item);
             }
         }
         // La selección se mantiene aunque el filtro la oculte; desaparece si se borró el servidor.
         var stillThere = _selectedId is { } id ? _catalog.Find(id) : null;
-        Selected = selected ?? (stillThere is null ? null : new ServerItemViewModel(stillThere, StatusOf(stillThere), MonitorOf(stillThere)));
+        Selected = selected ?? (stillThere is null ? null : new ServerItemViewModel(stillThere, StatusOf(stillThere), MonitorOf(stillThere), _catalog.Secrets, _reveal));
         if (stillThere is null) _selectedId = null;
         OnPropertyChanged(nameof(SelectedEntry));
 
@@ -509,10 +513,21 @@ public sealed partial class MainViewModel : ObservableObject
             NewServerKind.WindowsVnc => "Nuevo servidor · Windows (VNC)",
             NewServerKind.WindowsRdp => "Nuevo servidor · Windows (RDP)",
             _ => "Nuevo servidor · Linux (SSH)",
-        }, Save) { Tester = Tester };
+        }, Save) { Tester = Tester, GroupOptions = GroupNames() };
 
     public ServerFormViewModel? CreateEditForm() =>
-        Selected is { } item ? new ServerFormViewModel(ServerDraft.From(item.Server), "Editar servidor", Save) { Tester = Tester } : null;
+        Selected is { } item
+            ? new ServerFormViewModel(ServerDraft.From(item.Server), "Editar servidor", Save) { Tester = Tester, GroupOptions = GroupNames() }
+            : null;
+
+    /// <summary>Los grupos que ya existen (sin repetir, sin vacíos), en orden alfabético.</summary>
+    public IReadOnlyList<string> GroupNames() =>
+    [
+        .. _catalog.Servers.Select(s => s.Group?.Trim() ?? "")
+            .Where(g => g.Length > 0)
+            .Distinct(StringComparer.CurrentCultureIgnoreCase)
+            .Order(StringComparer.CurrentCultureIgnoreCase),
+    ];
 
     /// <summary>«Probar conexión» del formulario (null sin conexiones SSH, como en las pruebas).</summary>
     private Func<string, SshAccess?, int?, int?, Task<ConnectionReport>>? Tester => _pool is { } pool
@@ -570,7 +585,8 @@ public sealed class GroupHeaderViewModel(string title, int count, int online)
     public string Detail { get; } = online > 0 ? $"{online}/{count}" : $"{count}";
 }
 
-public sealed class ServerItemViewModel(Server server, ServerStatus status, ServerMonitorViewModel? monitor = null)
+public sealed class ServerItemViewModel(Server server, ServerStatus status, ServerMonitorViewModel? monitor = null,
+    ISecretStore? secrets = null, SecretReveal? reveal = null)
 {
     public Server Server { get; } = server;
     /// <summary>Monitor del servidor (solo con SSH).</summary>
@@ -609,19 +625,33 @@ public sealed class ServerItemViewModel(Server server, ServerStatus status, Serv
         _ => "",
     };
 
-    /// <summary>Líneas del detalle: un acceso por línea.</summary>
-    public IReadOnlyList<string> Accesses => [
+    /// <summary>Líneas del detalle: un acceso por línea; las que tienen contraseña guardada llevan el botón de ojo.</summary>
+    public IReadOnlyList<AccessLineViewModel> Accesses => _accesses ??= [
         .. Server.Ssh is { } ssh
-            ? [$"SSH  {ssh.User}@{Server.Host}:{ssh.Port}  ·  {AuthLabel(ssh.Auth)}" + (ssh.ProxyJump is { } j ? $"  ·  vía {j}" : "")]
-            : Array.Empty<string>(),
+            ? [Line($"SSH  {ssh.User}@{Server.Host}:{ssh.Port}  ·  {AuthLabel(ssh.Auth)}" + (ssh.ProxyJump is { } j ? $"  ·  vía {j}" : ""),
+                ssh.Auth is SshAuth.Password ? SecretKind.Ssh : null)]
+            : Array.Empty<AccessLineViewModel>(),
         .. Server.Vnc is { } vnc
-            ? [$"VNC  {Server.Host}:{vnc.Port}" + (vnc.HasPassword ? "  ·  con contraseña" : "")]
-            : Array.Empty<string>(),
+            ? [Line($"VNC  {Server.Host}:{vnc.Port}" + (vnc.HasPassword ? "  ·  con contraseña" : ""),
+                vnc.HasPassword ? SecretKind.Vnc : null)]
+            : Array.Empty<AccessLineViewModel>(),
         .. Server.Rdp is { } rdp
-            ? [$"RDP  {(rdp.User is { } u ? u + "@" : "")}{Server.Host}:{rdp.Port}" +
-               (rdp.Width is { } w ? $"  ·  {w}×{rdp.Height}" : "") + (rdp.ShareDrives ? "  ·  comparte unidades" : "")]
-            : Array.Empty<string>(),
+            ? [Line($"RDP  {(rdp.User is { } u ? u + "@" : "")}{Server.Host}:{rdp.Port}" +
+               (rdp.Width is { } w ? $"  ·  {w}×{rdp.Height}" : "") + (rdp.ShareDrives ? "  ·  comparte unidades" : ""), null)]
+            : Array.Empty<AccessLineViewModel>(),
     ];
+
+    private IReadOnlyList<AccessLineViewModel>? _accesses;
+
+    /// <summary>Al volver a este servidor, cada línea muestra u oculta según lo que quedó guardado.</summary>
+    public void SyncReveal()
+    {
+        if (_accesses is null) return;
+        foreach (var line in _accesses) line.Sync();
+    }
+
+    private AccessLineViewModel Line(string text, SecretKind? kind) =>
+        new(text, kind is { } k && secrets is not null ? Server.Id : null, kind, secrets, reveal);
 
     private static string AuthLabel(SshAuth auth) => auth switch
     {
@@ -629,4 +659,76 @@ public sealed class ServerItemViewModel(Server server, ServerStatus status, Serv
         SshAuth.Key k => $"clave {Path.GetFileName(k.Path)}",
         _ => "agente SSH",
     };
+}
+
+/// <summary>Qué contraseñas están a la vista en «Accesos» (solo del servidor elegido).</summary>
+public sealed class SecretReveal
+{
+    private Guid? _server;
+    private readonly HashSet<SecretKind> _shown = [];
+
+    /// <summary>Al cambiar de servidor se ocultan todas.</summary>
+    public void Keep(Guid? server)
+    {
+        if (server == _server) return;
+        _server = server;
+        _shown.Clear();
+    }
+
+    public bool IsShown(Guid server, SecretKind kind) => _server == server && _shown.Contains(kind);
+
+    public void Set(Guid server, SecretKind kind, bool shown)
+    {
+        Keep(server);
+        if (shown) _shown.Add(kind); else _shown.Remove(kind);
+    }
+}
+
+/// <summary>Una línea de «Accesos»; si tiene contraseña guardada, se puede ver con el botón de ojo.</summary>
+public sealed partial class AccessLineViewModel : ObservableObject
+{
+    private readonly Guid? _server;
+    private readonly SecretKind? _kind;
+    private readonly ISecretStore? _secrets;
+    private readonly SecretReveal? _reveal;
+
+    public AccessLineViewModel(string text, Guid? server = null, SecretKind? kind = null,
+        ISecretStore? secrets = null, SecretReveal? reveal = null)
+    {
+        Text = text;
+        _server = server;
+        _kind = kind;
+        _secrets = secrets;
+        _reveal = reveal;
+        Sync();
+    }
+
+    public void Sync()
+    {
+        if (CanReveal) Show(_reveal?.IsShown(_server!.Value, _kind!.Value) == true);
+    }
+
+    public string Text { get; }
+    public bool CanReveal => _server is not null && _kind is not null && _secrets is not null;
+
+    [ObservableProperty] public partial bool IsRevealed { get; set; }
+    [ObservableProperty] public partial string Secret { get; private set; } = "";
+
+    public string RevealTip => IsRevealed ? "Ocultar la contraseña" : "Mostrar la contraseña";
+
+    partial void OnIsRevealedChanged(bool value)
+    {
+        Show(value);
+        OnPropertyChanged(nameof(RevealTip));
+    }
+
+    private void Show(bool value)
+    {
+        if (!CanReveal) return;
+        Secret = value
+            ? _secrets!.Get(SecretAccounts.Account(_server!.Value, _kind!.Value)) is { Length: > 0 } secret ? secret : "(no hay contraseña guardada)"
+            : "";
+        if (IsRevealed != value) IsRevealed = value;
+        _reveal?.Set(_server!.Value, _kind!.Value, value);
+    }
 }
