@@ -8,6 +8,9 @@ namespace SentryBox.App.ViewModels;
 
 public sealed record ShellOption(LocalShellKind Kind, string Label);
 
+/// <summary>Un perfil de Windows Terminal en el selector de Ajustes (Id null = el predeterminado de Windows Terminal).</summary>
+public sealed record ProfileOption(string? Id, string Label);
+
 /// <summary>Una app o componente que SentryBox usa, y si está en este equipo.</summary>
 public sealed record ComponentRow(string Name, string Detail, bool Installed)
 {
@@ -42,20 +45,17 @@ public sealed partial class SettingsViewModel : ObservableObject
         _main = main;
         _loginItemEnabled = loginItemEnabled ?? (() => Alerts.LoginItem.IsEnabled);
         _setLoginItem = setLoginItem ?? Alerts.LoginItem.Set;
-        var pwsh = AppSettings.OnPath("pwsh.exe");
-        ShellOptions =
+        _profiles = main.TerminalProfiles();
+        var def = _profiles.Default;
+        ProfileOptions =
         [
-            new(LocalShellKind.Auto, "Automática: " + LocalTerminalTabViewModel.ShellName(new AppSettings().ShellExecutable())),
-            new(LocalShellKind.Pwsh, pwsh ? "PowerShell 7" : "PowerShell 7 (no instalado)"),
-            new(LocalShellKind.WindowsPowerShell, "Windows PowerShell"),
-            new(LocalShellKind.Cmd, "Símbolo del sistema (cmd)"),
+            new(null, "Predeterminado de Windows Terminal" + (def is null ? "" : $" ({def.Name})")),
+            .. _profiles.List.Where(p => !p.Hidden).Select(p => new ProfileOption(p.Id,
+                p.Command() is null ? $"{p.Name} (solo apariencia)" : p.Name)),
         ];
-        _shell = ShellOptions.First(o => o.Kind == main.Settings.LocalShell);
-
-        var look = WindowsTerminalSettings.Load();
-        Appearance = look.Source == TerminalAppearance.Default.Source
-            ? "No se encontró Windows Terminal: se usa la apariencia de SentryBox."
-            : $"Se toma de Windows Terminal: {look.Font ?? "fuente predeterminada"}, {look.FontSizePt:0.#} pt.";
+        _profile = ProfileOptions.FirstOrDefault(o => o.Id is not null && string.Equals(o.Id, main.Settings.TerminalProfile, StringComparison.OrdinalIgnoreCase))
+            ?? ProfileOptions[0];
+        _shell = BuildShellOptions().First(o => o.Kind == main.Settings.LocalShell);
 
         var system = Environment.GetFolderPath(Environment.SpecialFolder.System);
         Components =
@@ -79,8 +79,61 @@ public sealed partial class SettingsViewModel : ObservableObject
             .Split('+')[0] ?? "";
     }
 
-    public IReadOnlyList<ShellOption> ShellOptions { get; }
-    public string Appearance { get; }
+    private readonly WtProfiles _profiles;
+
+    /// <summary>Hay Windows Terminal con perfiles: se muestra el selector.</summary>
+    public bool HasProfiles => _profiles.List.Count > 0;
+
+    public IReadOnlyList<ProfileOption> ProfileOptions { get; }
+
+    private ProfileOption _profile;
+
+    /// <summary>Perfil de Windows Terminal: su apariencia vale para todas las terminales nuevas y, con la shell
+    /// «Automática», también su shell para las terminales locales.</summary>
+    public ProfileOption Profile
+    {
+        get => _profile;
+        set
+        {
+            if (value is null || value == _profile) return;
+            _profile = value;
+            _main.Settings = _main.Settings with { TerminalProfile = value.Id };
+            OnPropertyChanged();
+            var kind = _shell.Kind;
+            _shell = BuildShellOptions().First(o => o.Kind == kind);
+            OnPropertyChanged(nameof(ShellOptions));
+            OnPropertyChanged(nameof(Shell));
+            OnPropertyChanged(nameof(Appearance));
+        }
+    }
+
+    [ObservableProperty] public partial IReadOnlyList<ShellOption> ShellOptions { get; private set; } = [];
+
+    private IReadOnlyList<ShellOption> BuildShellOptions()
+    {
+        var auto = (_main.Settings with { LocalShell = LocalShellKind.Auto }).LocalCommand(_profiles);
+        ShellOptions =
+        [
+            new(LocalShellKind.Auto, (HasProfiles ? "Automática: la del perfil — " : "Automática: ") + auto.Name),
+            new(LocalShellKind.Pwsh, AppSettings.OnPath("pwsh.exe") ? "PowerShell 7" : "PowerShell 7 (no instalado)"),
+            new(LocalShellKind.WindowsPowerShell, "Windows PowerShell"),
+            new(LocalShellKind.Cmd, "Símbolo del sistema (cmd)"),
+        ];
+        return ShellOptions;
+    }
+
+    /// <summary>Lo que se toma del perfil elegido (se lee de nuevo al cambiarlo).</summary>
+    public string Appearance
+    {
+        get
+        {
+            var look = _main.TerminalLook();
+            return look.Source == TerminalAppearance.Default.Source
+                ? "No se encontró Windows Terminal: se usa la apariencia de SentryBox."
+                : $"Apariencia del perfil «{look.ProfileName ?? "predeterminado"}»: {look.Font ?? "fuente predeterminada"}, {look.FontSizePt:0.#} pt. "
+                  + "Vale para las terminales que abras a partir de ahora, sin reiniciar.";
+        }
+    }
     public IReadOnlyList<ComponentRow> Components { get; }
     public IReadOnlyList<DataPathRow> DataPaths { get; }
     public string Version { get; }

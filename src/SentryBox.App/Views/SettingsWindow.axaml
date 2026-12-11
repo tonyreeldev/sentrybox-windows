@@ -4,7 +4,7 @@
         xmlns:app="using:SentryBox.App"
         x:Class="SentryBox.App.Views.SettingsWindow"
         x:DataType="vm:SettingsViewModel"
-        Title="Ajustes de SentryBox" Width="600" Height="680" MinWidth="520" MinHeight="420"
+        Title="Ajustes de SentryBox" Width="600" Height="580" MinWidth="520" MinHeight="400"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
   <Window.Styles>
     <Style Selector="TextBlock.hint">
@@ -59,7 +59,19 @@
         </StackPanel>
 
         <StackPanel Spacing="8">
-          <TextBlock Classes="section" Text="TERMINAL LOCAL" />
+          <TextBlock Classes="section" Text="TERMINAL" />
+          <StackPanel Spacing="6" IsVisible="{Binding HasProfiles}">
+            <TextBlock Classes="label" Text="Perfil de Windows Terminal" />
+            <ComboBox ItemsSource="{Binding ProfileOptions}" SelectedItem="{Binding Profile}" MinWidth="320">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:ProfileOption">
+                  <TextBlock Text="{Binding Label}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <TextBlock Classes="hint" Text="{Binding Appearance}" />
+          </StackPanel>
+          <TextBlock Classes="label" Text="Shell de la terminal local" Margin="0,6,0,0" />
           <ComboBox ItemsSource="{Binding ShellOptions}" SelectedItem="{Binding Shell}" MinWidth="320">
             <ComboBox.ItemTemplate>
               <DataTemplate x:DataType="vm:ShellOption">
@@ -67,8 +79,8 @@
               </DataTemplate>
             </ComboBox.ItemTemplate>
           </ComboBox>
-          <TextBlock Classes="hint" Text="Se usa en las terminales locales nuevas (Ctrl+Mayús+T)." />
-          <TextBlock Classes="hint" Text="{Binding Appearance}" />
+          <TextBlock Classes="hint" Text="Se usa en las terminales locales nuevas (Ctrl+Mayús+T). Tu perfil de PowerShell ($PROFILE) se carga como siempre." />
+          <TextBlock Classes="hint" Text="{Binding Appearance}" IsVisible="{Binding !HasProfiles}" />
         </StackPanel>
 
         <StackPanel Spacing="8">

@@ -21,7 +21,7 @@ public partial class TerminalTabView : UserControl
     public TerminalTabView()
     {
         InitializeComponent();
-        var look = App.TerminalAppearance;
+        var look = App.TerminalLook();
         Frame.Background = new SolidColorBrush(Color.Parse(look.Colors.Background));
         _term = new XtermView(look);
         TermHost.Child = _term;
@@ -45,10 +45,10 @@ public partial class TerminalTabView : UserControl
             case LocalTerminalTabViewModel localTab:
                 try
                 {
-                    _local = await LocalShell.Start(localTab.Shell, _term.Cols, _term.Rows);
+                    _local = await LocalShell.Start(localTab.Command, _term.Cols, _term.Rows);
                     _term.Attach(_local);
                 }
-                catch (Exception e) { _term.WriteNotice($"\r\nNo se pudo abrir {localTab.Shell}: {e.Message}\r\n"); }
+                catch (Exception e) { _term.WriteNotice($"\r\nNo se pudo abrir {localTab.Command.Name} ({localTab.Command.App}): {e.Message}\r\n"); }
                 _term.FocusTerminal();
                 break;
             case SshTerminalTabViewModel ssh:

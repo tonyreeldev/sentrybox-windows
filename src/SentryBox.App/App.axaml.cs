@@ -14,8 +14,9 @@ public partial class App : Application
 
     private Alerts.AppTray? _tray;
 
-    /// <summary>Fuente y colores de la terminal: los de Windows Terminal si está configurado (se lee al abrir).</summary>
-    public static TerminalAppearance TerminalAppearance { get; } = OperatingSystem.IsWindows()
+    /// <summary>Fuente y colores de cada terminal nueva: los del perfil de Windows Terminal elegido en Ajustes
+    /// (se leen al abrir la pestaña, así un cambio vale sin reiniciar).</summary>
+    public static Func<TerminalAppearance> TerminalLook { get; set; } = () => OperatingSystem.IsWindows()
         ? WindowsTerminalSettings.Load() : TerminalAppearance.Default;
 
     public override void OnFrameworkInitializationCompleted()
@@ -35,6 +36,7 @@ public partial class App : Application
             var vm = new MainViewModel(catalog, secretsAreTemporary: !OperatingSystem.IsWindows(),
                 pool: new SshSessionPool(connector), notifier: notifier) { SettingsStore = new SettingsStore(SettingsStore.DefaultPath) };
             var window = new MainWindow { DataContext = vm, ServersPath = serversPath };
+            TerminalLook = vm.TerminalLook;
             // La primera vez: bienvenida (una sola vez por arranque, aunque la ventana se oculte y vuelva).
             var welcomeChecked = false;
             window.Opened += (_, _) =>

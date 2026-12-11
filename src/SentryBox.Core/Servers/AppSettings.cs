@@ -14,18 +14,36 @@ public sealed record AppSettings
 
     public LocalShellKind LocalShell { get; init; } = LocalShellKind.Auto;
 
-    /// <summary>Ejecutable de la shell elegida; Auto = pwsh si está instalado, si no Windows PowerShell.</summary>
-    public string ShellExecutable(Func<string, bool>? onPath = null)
+    /// <summary>Perfil de Windows Terminal (guid) del que salen la apariencia y, en «Automática», la shell;
+    /// null = el predeterminado de Windows Terminal.</summary>
+    public string? TerminalProfile { get; init; }
+
+    /// <summary>
+    /// Qué abre una terminal local. Automática: la shell del perfil de Windows Terminal si SentryBox puede abrirla
+    /// (no Azure Cloud Shell, por ejemplo) y está instalada; si no, pwsh si está instalado, si no Windows PowerShell.
+    /// </summary>
+    public LocalCommand LocalCommand(WtProfiles profiles, Func<string, bool>? onPath = null)
     {
         onPath ??= OnPath;
-        return LocalShell switch
+        static LocalCommand Plain(string exe) => new(exe, [], exe switch
         {
-            LocalShellKind.Pwsh when onPath("pwsh.exe") => "pwsh.exe",
-            LocalShellKind.WindowsPowerShell => "powershell.exe",
-            LocalShellKind.Cmd => "cmd.exe",
-            _ => onPath("pwsh.exe") ? "pwsh.exe" : "powershell.exe",
-        };
+            "pwsh.exe" => "PowerShell 7",
+            "cmd.exe" => "Símbolo del sistema",
+            _ => "Windows PowerShell",
+        });
+        switch (LocalShell)
+        {
+            case LocalShellKind.Pwsh when onPath("pwsh.exe"): return Plain("pwsh.exe");
+            case LocalShellKind.WindowsPowerShell: return Plain("powershell.exe");
+            case LocalShellKind.Cmd: return Plain("cmd.exe");
+        }
+        if (LocalShell == LocalShellKind.Auto && profiles.Chosen(TerminalProfile)?.Command() is { } fromProfile && Exists(fromProfile.App, onPath))
+            return fromProfile;
+        return Plain(onPath("pwsh.exe") ? "pwsh.exe" : "powershell.exe");
     }
+
+    private static bool Exists(string app, Func<string, bool> onPath) =>
+        Path.IsPathRooted(app) ? File.Exists(app) : onPath(app.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? app : app + ".exe");
 
     public static bool OnPath(string exe) =>
         (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)

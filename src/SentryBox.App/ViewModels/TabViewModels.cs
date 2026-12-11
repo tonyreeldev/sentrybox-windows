@@ -43,24 +43,17 @@ public abstract partial class TabViewModel(MainViewModel owner) : ObservableObje
 }
 
 /// <summary>Terminal local (PowerShell o cmd, según Ajustes) en una pestaña: la lanza la vista con el control de terminal.</summary>
-public sealed class LocalTerminalTabViewModel(MainViewModel owner, int number, string shell = "powershell.exe") : TabViewModel(owner)
+public sealed class LocalTerminalTabViewModel(MainViewModel owner, int number, LocalCommand? command = null) : TabViewModel(owner)
 {
     public override string Title { get; } = number == 1 ? "Terminal local" : $"Terminal local {number}";
     public override string Badge => "LOCAL";
     public override bool IsLocal => true;
     public override string Icon => Icons.Terminal;
-    public override string HeaderText => ShellName(Shell) + " — local";
+    public override string HeaderText => Command.Name + " — local";
     public override string FooterText => "Shell nativa · Ctrl+Mayús+T nueva pestaña · Ctrl+Mayús+C/V copiar y pegar";
 
-    /// <summary>Ejecutable de la shell (lo decide Ajustes al abrir la pestaña).</summary>
-    public string Shell { get; } = shell;
-
-    public static string ShellName(string exe) => exe switch
-    {
-        "pwsh.exe" => "PowerShell 7",
-        "cmd.exe" => "Símbolo del sistema",
-        _ => "Windows PowerShell",
-    };
+    /// <summary>Qué abre (lo deciden Ajustes y el perfil de Windows Terminal al abrir la pestaña).</summary>
+    public LocalCommand Command { get; } = command ?? new LocalCommand("powershell.exe", [], "Windows PowerShell");
 }
 
 /// <summary>Terminal SSH de un servidor. Usa la conexión compartida del servidor (<see cref="SshSessionPool"/>).</summary>

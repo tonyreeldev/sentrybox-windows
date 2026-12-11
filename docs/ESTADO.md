@@ -182,3 +182,25 @@ dotnet test
   RFB 3.8 sin seguridad, Raw): imagen en la pestaña, en la ventana propia y al volver. `SENTRYBOX_OPEN=vnc` abre el
   VNC del servidor elegido al iniciar (desarrollo).
 - Pruebas: 280 Core + 61 App, todas verdes. Probado en vivo por el usuario: todo bien.
+
+## Instalador (11/12/2026, en curso)
+- Commit `b9a3f0a` subido a `main` con todo lo anterior (IPs y nombres internos de las pruebas cambiados por 192.0.2.x
+  y nombres genéricos).
+- `installer/SentryBox.iss` (Inno Setup 6): instalación por usuario en `%LOCALAPPDATA%\Programs\SentryBox` sin
+  administrador, acceso en el menú Inicio (con el AppUserModelID de las notificaciones), escritorio opcional, abrir al
+  terminar, cierra la app si está en la bandeja. Al desinstalar quita «Abrir al iniciar sesión» y el registro de
+  notificaciones; conserva servidores, ajustes y contraseñas. Avisa si falta WebView2 (Windows 10).
+- `scripts/build-installer.ps1`: publica autocontenido win-x64 (ReadyToRun, sin .pdb, solo es/en) y compila
+  `dist/SentryBox-<versión>-setup-x64.exe`.
+- Compilado por el usuario (Inno Setup 6.7.3 con winget): `dist\SentryBox-0.1.0-setup-x64.exe` (56 MB). Correr el script con
+  `pwsh -NoProfile` (el $PROFILE falla sin consola real y deja código 1). Probado por el usuario: todo bien.
+
+## Perfil de Windows Terminal en Ajustes (11/12/2026)
+- Ajustes › Terminal: «Perfil de Windows Terminal» (predeterminado o cualquiera visible). Su apariencia (fuente, tamaño,
+  esquema y colores propios) vale para todas las terminales nuevas; se lee al abrir cada pestaña, sin reiniciar.
+- «Shell de la terminal local» › «Automática»: la del perfil (commandline con variables y argumentos, PowerShell 7
+  generado, WSL `wsl -d <nombre>`, carpeta inicial). Si el perfil no se puede abrir como terminal local (Azure Cloud
+  Shell) o el programa no está, PowerShell 7 / Windows PowerShell. Elegir PowerShell/cmd a mano gana al perfil.
+- El $PROFILE de PowerShell se carga siempre (la shell se abre normal).
+- Core: `WtProfile`, `WtProfiles`, `LocalCommand`, `CommandLineParts`; `WindowsTerminalSettings.LoadProfiles`/`Parse(json, perfil)`.
+- Pruebas: 283 Core + 61 App, todas verdes. Probado en vivo por el usuario: todo bien.

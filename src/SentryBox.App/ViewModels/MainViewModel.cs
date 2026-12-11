@@ -371,7 +371,14 @@ public sealed partial class MainViewModel : ObservableObject
 
     [RelayCommand]
     public void NewLocalTerminal() =>
-        AddTab(new LocalTerminalTabViewModel(this, Tabs.OfType<LocalTerminalTabViewModel>().Count() + 1, Settings.ShellExecutable()));
+        AddTab(new LocalTerminalTabViewModel(this, Tabs.OfType<LocalTerminalTabViewModel>().Count() + 1, Settings.LocalCommand(TerminalProfiles())));
+
+    /// <summary>Perfiles de Windows Terminal (se leen cada vez: un perfil nuevo aparece sin reiniciar). Pruebas: reemplazable.</summary>
+    public Func<WtProfiles> TerminalProfiles { get; set; } = () => OperatingSystem.IsWindows() ? WindowsTerminalSettings.LoadProfiles() : WtProfiles.None;
+
+    /// <summary>Apariencia para una terminal nueva: la del perfil elegido en Ajustes (o la de SentryBox sin Windows Terminal).</summary>
+    public TerminalAppearance TerminalLook() => OperatingSystem.IsWindows()
+        ? WindowsTerminalSettings.Load(profileId: Settings.TerminalProfile) : TerminalAppearance.Default;
 
     /// <summary>Preferencias (bienvenida vista, shell local). Sin almacén (pruebas): en memoria.</summary>
     public SettingsStore? SettingsStore { get; init; }

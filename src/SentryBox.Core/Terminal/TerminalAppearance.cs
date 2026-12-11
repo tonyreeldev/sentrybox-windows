@@ -23,6 +23,9 @@ public sealed record TerminalColors(string Background, string Foreground, string
 /// <summary>Fuente y colores de la terminal. Font es null si no hay preferencia (se usa la de la app).</summary>
 public sealed record TerminalAppearance(string? Font, double FontSizePt, TerminalColors Colors, string Source)
 {
+    /// <summary>De qué perfil de Windows Terminal salió (null = apariencia propia de SentryBox).</summary>
+    public string? ProfileName { get; init; }
+
     public static readonly TerminalAppearance Default = new(null, 10, new TerminalColors("#101218", "#F3F4F6", "#FB923C", "#FB923C",
         TerminalColors.Campbell.Ansi), "SentryBox");
 }
@@ -44,31 +47,66 @@ public static class WindowsTerminalSettings
         return candidates.FirstOrDefault(File.Exists);
     }
 
-    /// <summary>La apariencia de Windows Terminal, o la de SentryBox si no hay configuración o no se puede leer.</summary>
-    public static TerminalAppearance Load(string? path = null)
+    /// <summary>La apariencia de un perfil de Windows Terminal (null = el predeterminado), o la de SentryBox si no hay
+    /// configuración o no se puede leer. Se lee cada vez: un cambio en Windows Terminal vale para la próxima pestaña.</summary>
+    public static TerminalAppearance Load(string? path = null, string? profileId = null)
     {
         path ??= FindSettings();
         if (path is null) return TerminalAppearance.Default;
-        try { return Parse(File.ReadAllText(path)) ?? TerminalAppearance.Default; }
+        try { return Parse(File.ReadAllText(path), profileId) ?? TerminalAppearance.Default; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return TerminalAppearance.Default; }
     }
 
-    /// <summary>Perfil predeterminado sobre «defaults»; fuente con el formato nuevo (font.face/size) o el antiguo (fontFace/fontSize).</summary>
-    public static TerminalAppearance? Parse(string json)
+    /// <summary>Los perfiles de Windows Terminal (visibles e invisibles) y el id del predeterminado; vacío si no hay.</summary>
+    public static WtProfiles LoadProfiles(string? path = null)
     {
-        var root = JsonNode.Parse(json, documentOptions: new JsonDocumentOptions
-        {
-            CommentHandling = JsonCommentHandling.Skip,
-            AllowTrailingCommas = true,
-        }) as JsonObject;
-        if (root is null) return null;
+        path ??= FindSettings();
+        if (path is null) return WtProfiles.None;
+        try { return ParseProfiles(File.ReadAllText(path)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return WtProfiles.None; }
+    }
 
+    private static JsonObject? Root(string json) => JsonNode.Parse(json, documentOptions: new JsonDocumentOptions
+    {
+        CommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+    }) as JsonObject;
+
+    private static (List<JsonObject> List, JsonObject? Defaults, string? DefaultId) ProfileNodes(JsonObject root)
+    {
         var profiles = root["profiles"];
         var defaults = (profiles as JsonObject)?["defaults"] as JsonObject;
         var list = (profiles is JsonArray a ? a : (profiles as JsonObject)?["list"] as JsonArray)?.OfType<JsonObject>().ToList() ?? [];
-        var defaultGuid = Str(root, "defaultProfile");
-        var profile = list.FirstOrDefault(p => string.Equals(Str(p, "guid"), defaultGuid, StringComparison.OrdinalIgnoreCase)
-                                               || string.Equals(Str(p, "name"), defaultGuid, StringComparison.OrdinalIgnoreCase));
+        return (list, defaults, Str(root, "defaultProfile"));
+    }
+
+    private static bool Matches(JsonObject p, string? id) =>
+        id is not null && (string.Equals(Str(p, "guid"), id, StringComparison.OrdinalIgnoreCase)
+                           || string.Equals(Str(p, "name"), id, StringComparison.OrdinalIgnoreCase));
+
+    public static WtProfiles ParseProfiles(string json)
+    {
+        if (Root(json) is not { } root) return WtProfiles.None;
+        var (list, defaults, defaultId) = ProfileNodes(root);
+        var profiles = list.Select(p => new WtProfile(
+            Str(p, "guid") ?? Str(p, "name") ?? "",
+            Str(p, "name") ?? "Sin nombre",
+            Str(p, "commandline") ?? (defaults is null ? null : Str(defaults, "commandline")),
+            Str(p, "startingDirectory") ?? (defaults is null ? null : Str(defaults, "startingDirectory")),
+            p["hidden"] is JsonValue h && h.TryGetValue<bool>(out var hidden) && hidden,
+            Str(p, "source"))).Where(p => p.Id.Length > 0).ToList();
+        var def = profiles.FirstOrDefault(p => string.Equals(p.Id, defaultId, StringComparison.OrdinalIgnoreCase)
+                                               || string.Equals(p.Name, defaultId, StringComparison.OrdinalIgnoreCase));
+        return new WtProfiles(profiles, def?.Id);
+    }
+
+    /// <summary>El perfil pedido (o el predeterminado si no existe o es null) sobre «defaults»; fuente con el formato
+    /// nuevo (font.face/size) o el antiguo (fontFace/fontSize).</summary>
+    public static TerminalAppearance? Parse(string json, string? profileId = null)
+    {
+        if (Root(json) is not { } root) return null;
+        var (list, defaults, defaultGuid) = ProfileNodes(root);
+        var profile = list.FirstOrDefault(p => Matches(p, profileId)) ?? list.FirstOrDefault(p => Matches(p, defaultGuid));
 
         string? Pick(Func<JsonObject, string?> get) => (profile is null ? null : get(profile)) ?? (defaults is null ? null : get(defaults));
         var face = Pick(p => Str(p["font"] as JsonObject, "face") ?? Str(p, "fontFace"));
@@ -85,7 +123,8 @@ public static class WindowsTerminalSettings
             Selection = Color(Pick(p => Str(p, "selectionBackground"))) ?? colors.Selection,
         };
         var pt = double.TryParse(size, System.Globalization.CultureInfo.InvariantCulture, out var s) && s is > 4 and < 72 ? s : 12;
-        return new TerminalAppearance(face ?? "Cascadia Mono", pt, colors, "Windows Terminal");
+        var name = profile is null ? null : Str(profile, "name");
+        return new TerminalAppearance(face ?? "Cascadia Mono", pt, colors, "Windows Terminal") { ProfileName = name };
     }
 
     private static TerminalColors? FindScheme(JsonArray? schemes, string name)

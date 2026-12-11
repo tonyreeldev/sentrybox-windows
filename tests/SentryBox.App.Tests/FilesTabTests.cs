@@ -290,7 +290,7 @@ public sealed class HomeAndSettingsTests : IDisposable
         store.Save(servers);
         var vm = new MainViewModel(new ServerCatalog(store, new MemorySecretStore()),
             probe: (host, _) => Task.FromResult(host == Up.Host))
-        { SettingsStore = new SettingsStore(Path.Combine(_dir, "settings.json")) };
+        { SettingsStore = new SettingsStore(Path.Combine(_dir, "settings.json")), TerminalProfiles = () => WtProfiles.None };
         vm.Load();
         return vm;
     }
@@ -343,7 +343,7 @@ public sealed class HomeAndSettingsTests : IDisposable
         Assert.Equal(LocalShellKind.Cmd, new SettingsStore(Path.Combine(_dir, "settings.json")).Load().LocalShell);
         vm.NewLocalTerminal();
         var tab = Assert.IsType<LocalTerminalTabViewModel>(vm.Tabs.Single());
-        Assert.Equal("cmd.exe", tab.Shell);
+        Assert.Equal("cmd.exe", tab.Command.App);
         Assert.StartsWith("Símbolo del sistema", tab.HeaderText);
 
         settings.OpenAtLogin = true;

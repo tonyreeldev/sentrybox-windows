@@ -249,16 +249,19 @@ public sealed class XtermView : Decorator
 /// <summary>Shell local en una consola de Windows (ConPTY): pwsh si está instalado, si no Windows PowerShell.</summary>
 public static class LocalShell
 {
-    public static Task<IPtyConnection> Start(string shell, int cols, int rows)
+    public static Task<IPtyConnection> Start(LocalCommand command, int cols, int rows)
     {
-        var path = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)
-            .Select(d => Path.Combine(d.Trim(), shell)).FirstOrDefault(File.Exists) ?? shell;
+        var shell = command.App;
+        var exe = shell.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? shell : shell + ".exe";
+        var path = Path.IsPathRooted(shell) ? shell
+            : (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)
+                .Select(d => Path.Combine(d.Trim(), exe)).FirstOrDefault(File.Exists) ?? shell;
         return PtyProvider.SpawnAsync(new PtyOptions
         {
             Name = "SentryBox",
             App = path,
-            CommandLine = [],
-            Cwd = SshPaths.Home,
+            CommandLine = [.. command.Args],
+            Cwd = command.StartingDirectory ?? SshPaths.Home,
             Cols = Math.Max(cols, 2),
             Rows = Math.Max(rows, 2),
             InheritEnvironment = true,
