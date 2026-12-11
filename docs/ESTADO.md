@@ -210,3 +210,14 @@ dotnet test
   carpeta temporal, estado y monitor simulados, sin credenciales reales ni red. `MonitorCenter.Seed` carga 10 min de historia.
 - Capturas del README en `docs/capturas` (ventana maximizada, 1920×1020).
 - Repo hecho público + release v0.2.0 con `SentryBox-0.2.0-setup-x64.exe`.
+
+## Grupos y contraseñas visibles (11/12/2026, TR-DEV-WK) — v0.2.1
+- Formulario: «Grupo» es un ComboBox editable con los grupos que ya existen (sin repetir, orden alfabético;
+  `MainViewModel.GroupNames`), o se escribe uno nuevo.
+- Contraseñas con `*` y botón de ojo (ToggleButton → `RevealPassword`): SSH y VNC del formulario, `SecretWindow`
+  (contraseña SSH / frase de la clave) y `VncCredentialsWindow`.
+- Detalle › Accesos: `AccessLineViewModel` por línea; las de SSH con contraseña y VNC con contraseña llevan ojo y
+  muestran la contraseña guardada (seleccionable). `SecretReveal` la mantiene visible en los refrescos de la lista y la
+  oculta al cambiar de servidor. Las claves SSH no llevan ojo (son archivos; la frase no se guarda).
+- Pruebas: 283 Core + 63 App, todas verdes. Probado en vivo por el usuario: todo bien.
+- Release v0.2.1 con `SentryBox-0.2.1-setup-x64.exe` (commit de versión `ae76a87`).
