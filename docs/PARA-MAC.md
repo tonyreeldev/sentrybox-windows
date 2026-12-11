@@ -14,3 +14,8 @@ Pantalla que se ve cuando no hay servidor ni pestaña elegidos (en la Mac hoy es
 - Sin servidores: tarjeta de primer uso (importar, o crear Linux / VNC / RDP).
 - Botón «Inicio» (ícono de casa) con forma de pestaña, antes de las pestañas, resaltado cuando se está en Inicio; también la marca «SentryBox» vuelve a Inicio (deselecciona; las pestañas siguen abiertas).
 - Código de referencia: `src/SentryBox.App/ViewModels/HomeViewModel.cs` y el bloque «Inicio» de `Views/MainWindow.axaml`.
+
+## Enlace a la versión de Windows en el README (11/12/2026, TR-DEV-WK)
+El README del repo público de la Mac ya tiene, debajo de «App nativa (SwiftUI)…», el párrafo «¿Usas Windows?» con el
+enlace a este repo (commit 391bf58 en tonyreeldev/sentrybox). **Copiarlo al README de ~/Documents/Sentrybox** antes de
+volver a correr scripts/publish-tree.sh, o se pierde.
