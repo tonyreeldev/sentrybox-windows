@@ -55,6 +55,15 @@ public sealed class MonitorCenter(IMonitorReader reader, TimeSpan? liveInterval 
     public MonitorHistory? History(Guid id) => _history.GetValueOrDefault(id);
     public DateTimeOffset? LastUpdate(Guid id) => _lastUpdate.TryGetValue(id, out var d) ? d : null;
 
+    /// <summary>Carga una historia ya hecha (modo demostración: las gráficas tienen forma desde el inicio).</summary>
+    public void Seed(Guid id, IEnumerable<MonitorSample> samples, DateTimeOffset now)
+    {
+        var history = _history.GetOrAdd(id, _ => new MonitorHistory());
+        foreach (var s in samples) history.Append(s);
+        _lastUpdate[id] = now;
+        SetState(id, MonitorState.Live);
+    }
+
     /// <param name="live">Servidores con terminal (conexión) abierta.</param>
     public void Tick(IReadOnlyList<Server> servers, IReadOnlySet<Guid> live, DateTimeOffset now)
     {

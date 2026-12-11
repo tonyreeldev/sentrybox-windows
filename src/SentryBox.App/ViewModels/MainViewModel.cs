@@ -43,7 +43,7 @@ public sealed partial class MainViewModel : ObservableObject
     private Guid? _selectedId;
 
     public MainViewModel(ServerCatalog catalog, bool secretsAreTemporary = false, HealthCheck.Probe? probe = null,
-        SshSessionPool? pool = null, Core.Monitor.INotifier? notifier = null)
+        SshSessionPool? pool = null, Core.Monitor.INotifier? notifier = null, Core.Monitor.IMonitorReader? monitorReader = null)
     {
         if (notifier is not null)
         {
@@ -55,7 +55,7 @@ public sealed partial class MainViewModel : ObservableObject
         _pool = pool;
         if (pool is not null)
         {
-            Monitor = new Core.Monitor.MonitorCenter(new Core.Monitor.SshMonitorReader(pool));
+            Monitor = new Core.Monitor.MonitorCenter(monitorReader ?? new Core.Monitor.SshMonitorReader(pool));
             Monitor.Changed += id => Avalonia.Threading.Dispatcher.UIThread.Post(() => { RefreshMonitor(id); WatchChanged?.Invoke(); });
             // Cada lectura alimenta las alertas (solo cuentan los servidores con «Vigilar»), con el servidor actual.
             Monitor.Observed += (server, o, now) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
@@ -162,7 +162,10 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>Servidores con una terminal SSH conectada: su monitor se lee cada 5 s por esa conexión.</summary>
     private HashSet<Guid> LiveSshServers() =>
-        [.. Tabs.OfType<SshTerminalTabViewModel>().Where(t => t.IsLive).Select(t => t.Server.Id)];
+        [.. Tabs.OfType<SshTerminalTabViewModel>().Where(t => t.IsLive).Select(t => t.Server.Id), .. DemoLive];
+
+    /// <summary>Modo demostración: servidores que se muestran como con terminal abierta (monitor cada 5 s).</summary>
+    public IReadOnlySet<Guid> DemoLive { get; set; } = new HashSet<Guid>();
 
     private void MonitorTick()
     {

@@ -27,14 +27,19 @@ public partial class App : Application
             // solo en memoria: nada se escribe en disco y se pierde al cerrar.
             // Tight con JPEG (calidad automática en redes lentas, o «Rápida»): lo decodifica Skia.
             Core.Vnc.TightDecoder.JpegDecoder = JpegDecoder.Decode;
-            ISecretStore secrets = OperatingSystem.IsWindows() ? new WindowsCredentialStore() : new MemorySecretStore();
+            var demo = Demo.Requested;
+            string? demoSettings = null;
+            ISecretStore secrets = OperatingSystem.IsWindows() && !demo ? new WindowsCredentialStore() : new MemorySecretStore();
             var serversPath = Environment.GetEnvironmentVariable("SENTRYBOX_SERVERS") is { Length: > 0 } path ? path : ServerStore.DefaultPath;
+            if (demo) (serversPath, demoSettings) = Demo.Prepare();
             var catalog = new ServerCatalog(new ServerStore(serversPath), secrets);
             var connector = new SshConnector(new KnownHosts(KnownHosts.DefaultPath), secrets,
                 () => catalog.Servers, () => SshConfigLoader.Load(SshConfigLoader.DefaultPath));
-            var notifier = OperatingSystem.IsWindows() ? new Alerts.WindowsNotifier() : null;
-            var vm = new MainViewModel(catalog, secretsAreTemporary: !OperatingSystem.IsWindows(),
-                pool: new SshSessionPool(connector), notifier: notifier) { SettingsStore = new SettingsStore(SettingsStore.DefaultPath) };
+            var notifier = OperatingSystem.IsWindows() && !demo ? new Alerts.WindowsNotifier() : null;
+            var vm = new MainViewModel(catalog, secretsAreTemporary: !OperatingSystem.IsWindows() && !demo,
+                probe: demo ? Demo.Probe : null, pool: new SshSessionPool(connector),
+                notifier: demo ? new DemoNotifier() : notifier, monitorReader: demo ? new DemoMonitorReader() : null)
+                { SettingsStore = new SettingsStore(demoSettings ?? SettingsStore.DefaultPath) };
             var window = new MainWindow { DataContext = vm, ServersPath = serversPath };
             TerminalLook = vm.TerminalLook;
             // La primera vez: bienvenida (una sola vez por arranque, aunque la ventana se oculte y vuelva).
@@ -64,6 +69,7 @@ public partial class App : Application
             _tray = new Alerts.AppTray(this, vm, Reveal, Quit);
             if (notifier is not null) notifier.OnOpen = id => { Reveal(); vm.Reveal(id); };
             vm.Start();
+            if (demo) Demo.Seed(vm, catalog);
             // Al iniciar sesión (entrada «Run»): solo la bandeja, si hay algo que vigilar.
             if (desktop.Args?.Contains(Alerts.LoginItem.BackgroundArg) != true || !vm.HasWatched)
                 desktop.MainWindow = window;

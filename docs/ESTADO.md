@@ -204,3 +204,9 @@ dotnet test
 - El $PROFILE de PowerShell se carga siempre (la shell se abre normal).
 - Core: `WtProfile`, `WtProfiles`, `LocalCommand`, `CommandLineParts`; `WindowsTerminalSettings.LoadProfiles`/`Parse(json, perfil)`.
 - Pruebas: 283 Core + 61 App, todas verdes. Probado en vivo por el usuario: todo bien.
+
+## Publicación (11/12/2026, TR-DEV-WK)
+- Modo demostración `SENTRYBOX_DEMO=1` (`src/SentryBox.App/Demo.cs`, port de DemoData.swift): servidores ficticios en una
+  carpeta temporal, estado y monitor simulados, sin credenciales reales ni red. `MonitorCenter.Seed` carga 10 min de historia.
+- Capturas del README en `docs/capturas` (ventana maximizada, 1920×1020).
+- Repo hecho público + release v0.2.0 con `SentryBox-0.2.0-setup-x64.exe`.
