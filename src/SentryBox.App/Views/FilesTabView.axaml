@@ -1,0 +1,386 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SentryBox.App.ViewModels"
+             xmlns:app="using:SentryBox.App"
+             xmlns:ae="using:AvaloniaEdit"
+             x:Class="SentryBox.App.Views.FilesTabView"
+             x:DataType="vm:FilesTabViewModel">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.colhead">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{StaticResource OnSurfaceVariant}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.colhead">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <Style Selector="ListBox.files ListBoxItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.files ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource SurfaceContainer}" />
+    </Style>
+    <Style Selector="ListBox.files ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource SurfaceHigh}" />
+    </Style>
+    <Style Selector="TextBlock.cell">
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.mono">
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+    </Style>
+    <Style Selector="Button.link">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="6,2" />
+      <Setter Property="Foreground" Value="{StaticResource Primary}" />
+      <Setter Property="FontSize" Value="12.5" />
+    </Style>
+    <Style Selector="Button.danger">
+      <Setter Property="Background" Value="{StaticResource ErrorContainer}" />
+      <Setter Property="Foreground" Value="{StaticResource OnErrorContainer}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Border Margin="16" Background="{StaticResource SurfaceLowest}" BorderBrush="{StaticResource OutlineVariant}"
+          BorderThickness="1" CornerRadius="8" ClipToBounds="True">
+    <Panel>
+      <!-- ═══ Explorador ═══ -->
+      <DockPanel IsVisible="{Binding ShowBrowser}">
+        <!-- Encabezado: título, ruta y acciones (como el panel SFTP del diseño) -->
+        <Border DockPanel.Dock="Top" BorderBrush="{StaticResource OutlineVariant}" BorderThickness="0,0,0,1" Padding="14,10">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" Margin="10,0,0,0">
+              <Button Classes="primary" Click="OnUpload" ToolTip.Tip="Subir archivos a esta carpeta (o arrástralos a la lista)">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock Classes="icon" Text="{x:Static app:Icons.Upload}" />
+                  <TextBlock Text="Subir archivo" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <Button Classes="secondary" Command="{Binding NewFolderCommand}" ToolTip.Tip="Nueva carpeta">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock Classes="icon" Text="{x:Static app:Icons.CreateNewFolder}" />
+                  <TextBlock Text="Nueva carpeta" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <Button Classes="secondary" Command="{Binding NewFileCommand}" ToolTip.Tip="Nuevo archivo (se abre en el editor)">
+                <TextBlock Classes="icon" Text="{x:Static app:Icons.NoteAdd}" />
+              </Button>
+              <Button Classes="secondary" Command="{Binding ReloadCommand}" ToolTip.Tip="Recargar (F5)">
+                <TextBlock Classes="icon" Text="{x:Static app:Icons.Refresh}" />
+              </Button>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <TextBlock Classes="icon" FontSize="20" Text="{x:Static app:Icons.FolderShared}" Foreground="{StaticResource Primary}" />
+              <TextBlock Classes="heading" Text="{Binding HeaderText}" VerticalAlignment="Center" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <!-- Navegación -->
+        <Border DockPanel.Dock="Top" Padding="14,8" BorderBrush="{StaticResource OutlineVariant}" BorderThickness="0,0,0,1">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="4" Margin="0,0,8,0">
+              <Button Classes="ghost" Command="{Binding BackCommand}" IsEnabled="{Binding CanGoBack}" ToolTip.Tip="Atrás (Alt+←)">
+                <TextBlock Classes="icon" Text="{x:Static app:Icons.ArrowBack}" />
+              </Button>
+              <Button Classes="ghost" Command="{Binding ForwardCommand}" IsEnabled="{Binding CanGoForward}" ToolTip.Tip="Adelante (Alt+→)">
+                <TextBlock Classes="icon" Text="{x:Static app:Icons.ArrowForward}" />
+              </Button>
+              <Button Classes="ghost" Command="{Binding UpCommand}" IsEnabled="{Binding CanGoUp}" ToolTip.Tip="Carpeta superior (Retroceso)">
+                <TextBlock Classes="icon" Text="{x:Static app:Icons.ArrowUpward}" />
+              </Button>
+              <Button Classes="ghost" Command="{Binding HomeCommand}" ToolTip.Tip="Carpeta de inicio">
+                <TextBlock Classes="icon" Text="{x:Static app:Icons.Home}" />
+              </Button>
+            </StackPanel>
+            <ProgressBar DockPanel.Dock="Right" IsIndeterminate="True" Width="60" Margin="8,0,0,0" VerticalAlignment="Center"
+                         IsVisible="{Binding IsLoading}" />
+            <TextBox x:Name="PathBox" Text="{Binding PathInput}" FontFamily="{StaticResource MonoFont}" FontSize="12.5"
+                     Padding="10,5" VerticalContentAlignment="Center" ToolTip.Tip="Escribe una ruta y pulsa Intro" />
+          </DockPanel>
+        </Border>
+
+        <!-- Pie: dirección, transferencias, errores -->
+        <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource OutlineVariant}" BorderThickness="0,1,0,0" Padding="14,8">
+          <StackPanel Spacing="6">
+            <Border Background="{StaticResource ErrorContainer}" CornerRadius="6" Padding="10,6" IsVisible="{Binding HasError}">
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+                  <Button Classes="secondary" Content="Reintentar" Command="{Binding ReloadCommand}" IsVisible="{Binding CanRetry}" />
+                  <Button Classes="ghost" Command="{Binding DismissErrorCommand}" ToolTip.Tip="Cerrar">
+                    <TextBlock Classes="icon" FontSize="14" Text="{x:Static app:Icons.Close}" Foreground="{StaticResource OnErrorContainer}" />
+                  </Button>
+                </StackPanel>
+                <TextBlock Foreground="{StaticResource OnErrorContainer}" TextWrapping="Wrap" VerticalAlignment="Center"
+                           Text="{Binding Error}" />
+              </DockPanel>
+            </Border>
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8"
+                          IsVisible="{Binding LastDownload, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <TextBlock Classes="cell" Foreground="{StaticResource Success}"
+                           Text="{Binding LastDownload, StringFormat='Descargado: {0}'}" MaxWidth="420" TextTrimming="CharacterEllipsis" />
+                <Button Classes="link" Content="Mostrar en la carpeta" Command="{Binding ShowDownloadCommand}" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBlock Classes="cell muted mono" Text="{Binding FooterText}" />
+                <TextBlock Classes="cell" Foreground="{StaticResource Primary}" Text="{Binding Transfer}"
+                           IsVisible="{Binding Transfer, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              </StackPanel>
+            </DockPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- Pregunta en línea (nombre, borrar, reemplazar) -->
+        <Border DockPanel.Dock="Top" Margin="14,10,14,0" Padding="14,10" CornerRadius="8" Background="{StaticResource SurfaceContainer}"
+                BorderBrush="{StaticResource Primary}" BorderThickness="1" IsVisible="{Binding HasPrompt}">
+          <ContentControl Content="{Binding Prompt}" />
+        </Border>
+
+        <!-- Lista -->
+        <Grid RowDefinitions="Auto,*" Margin="14,8,14,0">
+          <Grid Grid.Row="0" ColumnDefinitions="*,100,110,140,110" Margin="10,0,10,6">
+            <Button Grid.Column="0" Classes="colhead" Command="{Binding SortCommand}" CommandParameter="Name">
+              <TextBlock Classes="colhead" Text="{Binding SortName}" />
+            </Button>
+            <Button Grid.Column="1" Classes="colhead" Command="{Binding SortCommand}" CommandParameter="Size">
+              <TextBlock Classes="colhead" Text="{Binding SortSize}" />
+            </Button>
+            <TextBlock Grid.Column="2" Classes="colhead" Text="Permisos" />
+            <Button Grid.Column="3" Classes="colhead" Command="{Binding SortCommand}" CommandParameter="Modified">
+              <TextBlock Classes="colhead" Text="{Binding SortModified}" />
+            </Button>
+            <TextBlock Grid.Column="4" Classes="colhead" Text="Acción" />
+          </Grid>
+          <Panel Grid.Row="1">
+            <ListBox x:Name="List" Classes="files" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}"
+                     Background="Transparent" DragDrop.AllowDrop="True">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:EntryRow">
+                  <Grid ColumnDefinitions="*,100,110,140,110" Height="34" Margin="10,0" Background="Transparent"
+                        DoubleTapped="OnRowDoubleTapped">
+                    <Grid.ContextMenu>
+                      <ContextMenu>
+                        <MenuItem Header="{Binding ActionText}" Click="OnMenuOpen" />
+                        <MenuItem Header="Descargar" Click="OnMenuDownload" IsVisible="{Binding CanDownload}" />
+                        <Separator />
+                        <MenuItem Header="Renombrar…" Click="OnMenuRename" />
+                        <MenuItem Header="Copiar ruta" Click="OnMenuCopyPath" />
+                        <Separator />
+                        <MenuItem Header="Borrar…" Click="OnMenuDelete" />
+                      </ContextMenu>
+                    </Grid.ContextMenu>
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
+                      <TextBlock Classes="icon" FontSize="18" Text="{Binding Icon}" Foreground="{Binding IconBrush}" VerticalAlignment="Center" />
+                      <TextBlock Classes="cell mono" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="cell muted" FontSize="11" Text="/" IsVisible="{Binding IsDirectory}" Margin="-8,0,0,0" />
+                      <Border Classes="pill" IsVisible="{Binding IsSymlink}" VerticalAlignment="Center">
+                        <TextBlock Text="enlace" />
+                      </Border>
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Classes="cell muted mono" Text="{Binding SizeText}" />
+                    <TextBlock Grid.Column="2" Classes="cell muted mono" Text="{Binding Permissions}" />
+                    <TextBlock Grid.Column="3" Classes="cell muted" Text="{Binding ModifiedText}" />
+                    <Button Grid.Column="4" Classes="link" HorizontalAlignment="Left" Content="{Binding ActionText}" Click="OnRowAction" />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center" Text="Carpeta vacía"
+                       IsVisible="{Binding IsEmpty}" IsHitTestVisible="False" />
+          </Panel>
+        </Grid>
+      </DockPanel>
+
+      <!-- ═══ Editor ═══ -->
+      <ContentControl Content="{Binding Editor}" IsVisible="{Binding HasEditor}" />
+    </Panel>
+  </Border>
+
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="vm:InlinePrompt">
+      <DockPanel>
+        <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Buttons}" VerticalAlignment="Center" Margin="12,0,0,0">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PromptButton">
+              <Panel>
+                <Button Classes="primary" Content="{Binding Label}" Command="{Binding Command}" IsVisible="{Binding Primary}" IsDefault="{Binding Primary}" />
+                <Button Classes="secondary danger" Content="{Binding Label}" Command="{Binding Command}" IsVisible="{Binding Danger}" />
+                <Button Classes="secondary" Content="{Binding Label}" Command="{Binding Command}" IsVisible="{Binding Plain}" />
+              </Panel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <StackPanel Spacing="6" VerticalAlignment="Center">
+          <TextBlock Classes="label" Text="{Binding Title}" TextWrapping="Wrap" />
+          <TextBlock Classes="muted" FontSize="12" Text="{Binding Detail}" TextWrapping="Wrap"
+                     IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <TextBox Text="{Binding Input}" IsVisible="{Binding HasInput}" MaxWidth="420" HorizontalAlignment="Left" MinWidth="320"
+                   FontFamily="{StaticResource MonoFont}" AttachedToVisualTree="OnPromptInputAttached" />
+        </StackPanel>
+      </DockPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="vm:EditorViewModel">
+      <DockPanel>
+        <!-- Barra del editor -->
+        <Border DockPanel.Dock="Top" BorderBrush="{StaticResource OutlineVariant}" BorderThickness="0,0,0,1" Padding="10,8">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" Margin="10,0,0,0">
+              <ToggleButton Classes="chip" IsChecked="{Binding ShowBackups}" IsVisible="{Binding IsEditing}"
+                            ToolTip.Tip="Respaldos .bak de este archivo (se guardan los 5 últimos)">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock Classes="icon" FontSize="16" Text="{x:Static app:Icons.History}" />
+                  <TextBlock Text="Respaldos" VerticalAlignment="Center" />
+                </StackPanel>
+              </ToggleButton>
+              <Button Classes="primary" Command="{Binding SaveCommand}" IsVisible="{Binding IsEditing}" IsEnabled="{Binding IsDirty}"
+                      ToolTip.Tip="Guardar (Ctrl+S): antes se copia la versión del servidor a .bak">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock Classes="icon" Text="{x:Static app:Icons.Save}" />
+                  <TextBlock Text="Guardar" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Classes="ghost" Command="{Binding CloseCommand}" ToolTip.Tip="Volver a la carpeta (Esc)">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                  <TextBlock Classes="icon" Text="{x:Static app:Icons.ArrowBack}" />
+                  <TextBlock Text="Volver" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <TextBlock Classes="heading" FontFamily="{StaticResource MonoFont}" Text="{Binding HeaderName}" VerticalAlignment="Center" />
+              <TextBlock Classes="muted mono" FontSize="12" Text="{Binding FilePath}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <!-- Barra de estado -->
+        <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource OutlineVariant}" BorderThickness="0,1,0,0" Padding="12,6">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Right" Classes="muted mono" FontSize="12" Text="{Binding Cursor}" Margin="12,0,0,0" />
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <TextBlock Classes="muted mono" FontSize="12" Text="{Binding StatusLine}" />
+              <TextBlock FontSize="12" Foreground="{StaticResource Warning}" Text="{Binding ChangesLine}"
+                         IsVisible="{Binding IsDirty}" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <!-- Mensaje (guardado, errores al guardar) -->
+        <Border DockPanel.Dock="Bottom" Padding="12,6" Background="{StaticResource SurfaceContainer}"
+                IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Classes="ghost" Command="{Binding DismissMessageCommand}">
+              <TextBlock Classes="icon" FontSize="14" Text="{x:Static app:Icons.Close}" />
+            </Button>
+            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" FontSize="12.5" Text="{Binding Message}" />
+          </DockPanel>
+        </Border>
+
+        <!-- Pregunta (conflicto, borrado en el servidor, sin respaldo, guardar al salir) -->
+        <Border DockPanel.Dock="Top" Margin="10,10,10,0" Padding="14,10" CornerRadius="8" Background="{StaticResource SurfaceContainer}"
+                BorderBrush="{StaticResource Warning}" BorderThickness="1" IsVisible="{Binding HasPrompt}">
+          <ContentControl Content="{Binding Prompt}" />
+        </Border>
+
+        <!-- Respaldos -->
+        <Border DockPanel.Dock="Right" Width="250" Background="{StaticResource SurfaceLow}" BorderBrush="{StaticResource OutlineVariant}"
+                BorderThickness="1,0,0,0" Padding="12" IsVisible="{Binding ShowBackups}">
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="label" Text="Respaldos" />
+              <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding !HasBackups}"
+                         Text="Todavía no hay respaldos. Se crea uno cada vez que guardas (se guardan los 5 últimos)." />
+              <ItemsControl ItemsSource="{Binding Backups}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:BackupRow">
+                    <Border Background="{StaticResource SurfaceContainer}" CornerRadius="6" Padding="8" Margin="0,0,0,6">
+                      <StackPanel Spacing="4">
+                        <TextBlock Classes="mono" FontSize="12.5" Text="{Binding Name}" />
+                        <TextBlock Classes="muted" FontSize="11.5" Text="{Binding Info}" />
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                          <Button Classes="link" Content="Restaurar" Command="{Binding RestoreCommand}"
+                                  ToolTip.Tip="Pone este contenido en el editor; no se guarda hasta que pulses Guardar" />
+                          <Button Classes="link" Content="Comparar" Command="{Binding CompareCommand}" />
+                        </StackPanel>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding IsWindows}"
+                         Text="En Windows, los permisos del respaldo los decide la carpeta." />
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+
+        <!-- Diferencias -->
+        <Border DockPanel.Dock="Bottom" Height="240" BorderBrush="{StaticResource OutlineVariant}" BorderThickness="0,1,0,0"
+                IsVisible="{Binding HasDiff}" Background="{StaticResource TerminalSurface}">
+          <DockPanel>
+            <Border DockPanel.Dock="Top" Padding="12,6" Background="{StaticResource SurfaceLow}">
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Classes="ghost" Command="{Binding CloseDiffCommand}" ToolTip.Tip="Cerrar diferencias">
+                  <TextBlock Classes="icon" FontSize="14" Text="{x:Static app:Icons.Close}" />
+                </Button>
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <TextBlock Classes="icon" FontSize="16" Text="{x:Static app:Icons.Difference}" Foreground="{StaticResource Primary}" />
+                  <TextBlock Classes="label" Text="{Binding Diff.Title}" VerticalAlignment="Center" />
+                  <TextBlock Classes="muted mono" FontSize="12" Text="{Binding Diff.Summary}" VerticalAlignment="Center" />
+                </StackPanel>
+              </DockPanel>
+            </Border>
+            <ListBox ItemsSource="{Binding Diff.Lines}" Background="Transparent" Classes="files">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:DiffLineRow">
+                  <TextBlock Classes="mono" FontSize="12.5" Text="{Binding Text}" Background="{Binding Background}" Padding="10,1" />
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+        </Border>
+
+        <Panel>
+          <ae:TextEditor x:Name="Editor" FontFamily="{StaticResource MonoFont}" FontSize="13" ShowLineNumbers="True"
+                         Background="{StaticResource TerminalSurface}" Foreground="{StaticResource OnSurface}"
+                         LineNumbersForeground="{StaticResource Outline}" Padding="6,4"
+                         HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                         IsVisible="{Binding IsEditing}" AttachedToVisualTree="OnEditorAttached" />
+          <ProgressBar IsIndeterminate="True" Width="160" VerticalAlignment="Center" HorizontalAlignment="Center"
+                       IsVisible="{Binding IsLoading}" />
+          <Border Classes="card" MaxWidth="480" Padding="22,18" HorizontalAlignment="Center" VerticalAlignment="Center"
+                  IsVisible="{Binding NotEditable}">
+            <StackPanel Spacing="12">
+              <TextBlock TextWrapping="Wrap" Text="{x:Static vm:EditorViewModel.NotEditableMessage}" />
+              <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <Button Classes="secondary" Content="Volver" Command="{Binding CloseCommand}" />
+                <Button Classes="primary" Content="Descargar" Command="{Binding DownloadCommand}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <Border Classes="card" MaxWidth="480" Padding="22,18" HorizontalAlignment="Center" VerticalAlignment="Center"
+                  IsVisible="{Binding HasFailure}">
+            <StackPanel Spacing="12">
+              <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Error}" Text="{Binding Failure}" />
+              <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <Button Classes="secondary" Content="Volver" Command="{Binding CloseCommand}" />
+                <Button Classes="primary" Content="Reintentar" Command="{Binding RetryCommand}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </Panel>
+      </DockPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+</UserControl>

@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <!-- En Windows: API de Windows 10+ para las notificaciones (toasts). En la Mac (desarrollo) compila sin ellas. -->
+    <TargetFramework Condition="'$(OS)' == 'Windows_NT'">net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetFramework Condition="'$(OS)' != 'Windows_NT'">net10.0</TargetFramework>
+    <SupportedOSPlatformVersion Condition="'$(OS)' == 'Windows_NT'">10.0.17763.0</SupportedOSPlatformVersion>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
@@ -12,6 +15,7 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\SentryBox.Core.Tests\FilesTests.cs" Link="Shared\FilesTests.cs" />
     <ProjectReference Include="..\..\src\SentryBox.App\SentryBox.App.csproj" />
     <ProjectReference Include="..\..\src\SentryBox.Core\SentryBox.Core.csproj" />
   </ItemGroup>

@@ -1,0 +1,79 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SentryBox.App.ViewModels"
+             x:Class="SentryBox.App.Views.TerminalTabView"
+             x:DataType="vm:TabViewModel">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.strip">
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{StaticResource TerminalMuted}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.strip.good">
+      <Setter Property="Foreground" Value="{StaticResource TerminalSuccess}" />
+    </Style>
+  </UserControl.Styles>
+
+  <!-- Terminal enmarcada, como en el diseño: franja superior (destino y estado) y franja inferior (verificación). -->
+  <Border x:Name="Frame" Margin="16" Background="{StaticResource TerminalSurface}" BorderBrush="{StaticResource OutlineVariant}"
+          BorderThickness="1" CornerRadius="8" Padding="16,12" ClipToBounds="True">
+    <DockPanel>
+      <Border DockPanel.Dock="Top" BorderBrush="{StaticResource TerminalDim}" BorderThickness="0,0,0,1"
+              Padding="0,0,0,8" Margin="0,0,0,8">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10" Margin="12,0,0,0">
+            <TextBlock Classes="strip" Classes.good="{Binding StatusGood}" Text="{Binding StatusText}"
+                       IsVisible="{Binding StatusText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock Classes="strip" Text="{Binding SizeText}" />
+          </StackPanel>
+          <TextBlock Classes="strip" Text="{Binding HeaderText}" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+      </Border>
+
+      <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource TerminalDim}" BorderThickness="0,1,0,0"
+              Padding="0,8,0,0" Margin="0,8,0,0">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Right" Classes="strip" Text="UTF-8" Margin="12,0,0,0" />
+          <TextBlock Classes="strip" Text="{Binding FooterText}" ToolTip.Tip="{Binding FooterTip}" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+      </Border>
+
+      <!-- Sesión SSH terminada: aviso abajo, sin tapar lo que quedó en pantalla -->
+      <Border x:Name="EndBar" DockPanel.Dock="Bottom" IsVisible="False" Margin="0,8,0,0" Padding="12,8"
+              Background="{StaticResource SurfaceContainer}" CornerRadius="6">
+        <DockPanel x:DataType="vm:SshTerminalTabViewModel">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+            <Button Classes="secondary" Content="Cerrar pestaña" Command="{Binding CloseCommand}" />
+            <Button Classes="primary" Content="Reconectar" Command="{Binding ReconnectCommand}" />
+          </StackPanel>
+          <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Message}" />
+        </DockPanel>
+      </Border>
+
+      <Panel>
+        <!-- xterm.js (WebView2): se pone desde el código con la apariencia de Windows Terminal -->
+        <Decorator x:Name="TermHost" />
+
+        <!-- Conectando / no se pudo conectar (solo SSH, antes de la primera conexión) -->
+        <Border x:Name="Overlay" IsVisible="False">
+          <Border Classes="card" MaxWidth="520" Padding="22,18" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <StackPanel Spacing="12" x:DataType="vm:SshTerminalTabViewModel">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <ProgressBar IsIndeterminate="True" Width="18" Height="18" MinWidth="18"
+                             IsVisible="{Binding IsConnecting}" />
+                <TextBlock Classes="label" Text="{Binding Server.Name}" VerticalAlignment="Center" />
+                <TextBlock Classes="mono muted" Text="{Binding Target}" VerticalAlignment="Center" />
+              </StackPanel>
+              <TextBlock TextWrapping="Wrap" Text="{Binding Message}" />
+              <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" IsVisible="{Binding CanReconnect}">
+                <Button Classes="secondary" Content="Cerrar pestaña" Command="{Binding CloseCommand}" />
+                <Button Classes="primary" Content="Reconectar" Command="{Binding ReconnectCommand}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </Border>
+      </Panel>
+    </DockPanel>
+  </Border>
+</UserControl>

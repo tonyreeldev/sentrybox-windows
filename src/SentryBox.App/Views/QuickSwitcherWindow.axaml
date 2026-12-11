@@ -1,0 +1,78 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:SentryBox.App.ViewModels"
+        xmlns:app="using:SentryBox.App"
+        x:Class="SentryBox.App.Views.QuickSwitcherWindow"
+        x:DataType="vm:QuickSwitcherViewModel"
+        Title="Ir a servidor" Width="560" SizeToContent="Height" CanResize="False" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Background="{StaticResource SurfaceLowest}">
+  <Window.Styles>
+    <Style Selector="ListBox.results ListBoxItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="0,0,0,2" />
+      <Setter Property="CornerRadius" Value="8" />
+    </Style>
+    <Style Selector="ListBox.results ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource SurfaceHigh}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Primary}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Border.key">
+      <Setter Property="Background" Value="{StaticResource SurfaceHigh}" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="5,1" />
+    </Style>
+    <Style Selector="TextBlock.hint">
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="Foreground" Value="{StaticResource OnSurfaceVariant}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+  </Window.Styles>
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Padding="16,12" BorderBrush="{StaticResource OutlineVariant}" BorderThickness="0,0,0,1">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Left" Classes="icon" FontSize="20" Text="{x:Static app:Icons.Search}"
+                   Foreground="{StaticResource OnSurfaceVariant}" VerticalAlignment="Center" Margin="0,0,10,0" />
+        <TextBox x:Name="QueryBox" Text="{Binding Query}" PlaceholderText="Ir a servidor: nombre, IP o grupo…"
+                 FontSize="16" BorderThickness="0" Background="Transparent" Padding="0,4" />
+      </DockPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Bottom" Padding="16,10" BorderBrush="{StaticResource OutlineVariant}" BorderThickness="0,1,0,0">
+      <StackPanel Orientation="Horizontal" Spacing="14">
+        <StackPanel Orientation="Horizontal" Spacing="5"><Border Classes="key"><TextBlock Classes="hint" Text="↑↓" /></Border><TextBlock Classes="hint" Text="elegir" /></StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="5"><Border Classes="key"><TextBlock Classes="hint" Text="Intro" /></Border><TextBlock Classes="hint" Text="ir" /></StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="5"><Border Classes="key"><TextBlock Classes="hint" Text="Ctrl+Intro" /></Border><TextBlock Classes="hint" Text="conectar" /></StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="5"><Border Classes="key"><TextBlock Classes="hint" Text="Esc" /></Border><TextBlock Classes="hint" Text="cerrar" /></StackPanel>
+      </StackPanel>
+    </Border>
+
+    <Panel Height="320">
+      <ListBox x:Name="Results" Classes="results" ItemsSource="{Binding Results}" SelectedItem="{Binding Current}"
+               Background="Transparent" Padding="8">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:ServerItemViewModel">
+            <DockPanel Margin="10,8" Background="Transparent" DoubleTapped="OnRowDoubleTapped">
+              <Border DockPanel.Dock="Right" Classes="pill" VerticalAlignment="Center" Margin="6,0,0,0">
+                <TextBlock Text="{Binding OsLabel}" />
+              </Border>
+              <Border DockPanel.Dock="Right" Classes="pill" VerticalAlignment="Center" Background="{StaticResource SurfaceHigh}"
+                      IsVisible="{Binding Server.Group, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <TextBlock Text="{Binding Server.Group}" />
+              </Border>
+              <Ellipse DockPanel.Dock="Left" Classes="dot" Classes.online="{Binding IsOnline}" Classes.offline="{Binding IsOffline}"
+                       Margin="0,0,10,0" />
+              <StackPanel Spacing="2">
+                <TextBlock Classes="label" Text="{Binding Name}" />
+                <TextBlock Classes="muted" FontFamily="{StaticResource MonoFont}" FontSize="12" Text="{Binding AccessLine}"
+                           TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+            </DockPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <TextBlock Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center" Text="{Binding EmptyText}"
+                 IsVisible="{Binding IsEmpty}" />
+    </Panel>
+  </DockPanel>
+</Window>

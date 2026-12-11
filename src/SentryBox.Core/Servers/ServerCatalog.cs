@@ -30,6 +30,14 @@ public sealed class ServerCatalog(ServerStore store, ISecretStore secrets)
         if (server.Vnc?.HasPassword != true) secrets.Delete(SecretAccounts.Account(server.Id, SecretKind.Vnc));
     }
 
+    /// <summary>Importa hosts de ~/.ssh/config según el plan. Si no se puede guardar el archivo, no cambia nada.</summary>
+    public void Import(IEnumerable<ImportPlanItem> items, string group, string defaultUser)
+    {
+        var updated = ImportPlan.Apply(_servers, items, group, defaultUser);
+        store.Save(updated);
+        _servers = [.. updated];
+    }
+
     public void Delete(Guid id)
     {
         var updated = _servers.Where(s => s.Id != id).ToList();

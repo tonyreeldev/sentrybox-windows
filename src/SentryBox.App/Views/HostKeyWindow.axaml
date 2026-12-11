@@ -1,0 +1,33 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="SentryBox.App.Views.HostKeyWindow"
+        Title="Clave del servidor" Width="640" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner">
+  <StackPanel Margin="22" Spacing="14">
+    <StackPanel Spacing="4">
+      <TextBlock x:Name="Heading" Classes="title" />
+      <TextBlock x:Name="Subtitle" Classes="muted" TextWrapping="Wrap" />
+    </StackPanel>
+    <TextBlock x:Name="Explanation" TextWrapping="Wrap" />
+    <Border Background="{StaticResource SurfaceLow}" CornerRadius="8" Padding="14"
+            BorderBrush="{StaticResource OutlineVariant}" BorderThickness="1">
+      <StackPanel Spacing="10">
+        <StackPanel x:Name="ExpectedBlock" Spacing="2" IsVisible="False">
+          <TextBlock Classes="section" Text="HUELLA ESPERADA" />
+          <SelectableTextBlock x:Name="Expected" FontFamily="Cascadia Mono, Consolas, monospace" />
+        </StackPanel>
+        <StackPanel Spacing="2">
+          <TextBlock x:Name="ReceivedLabel" Classes="section" />
+          <SelectableTextBlock x:Name="Received" FontFamily="Cascadia Mono, Consolas, monospace" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+    <DockPanel>
+      <TextBlock x:Name="Note" Classes="muted" FontSize="12" VerticalAlignment="Center" />
+      <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+        <Button x:Name="CancelButton" IsCancel="True" Click="OnCancel" />
+        <Button x:Name="AcceptButton" Classes="primary" Click="OnAccept" />
+      </StackPanel>
+    </DockPanel>
+  </StackPanel>
+</Window>

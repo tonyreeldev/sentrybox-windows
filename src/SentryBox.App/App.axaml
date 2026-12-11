@@ -3,23 +3,42 @@
              x:Class="SentryBox.App.App"
              RequestedThemeVariant="Dark">
   <Application.Resources>
-    <!-- Mismos colores que la versión de Mac (Theme.swift). -->
+    <!-- Tokens del diseño (docs/diseno/terminal-servidores-sftp.html), los mismos de la versión de Mac. -->
     <SolidColorBrush x:Key="Primary" Color="#FB923C" />
     <SolidColorBrush x:Key="OnPrimary" Color="#1A120B" />
+    <SolidColorBrush x:Key="PrimaryContainer" Color="#EA580C" />
+    <SolidColorBrush x:Key="PrimarySoft" Color="#3A2516" />
+    <SolidColorBrush x:Key="Secondary" Color="#60A5FA" />
+    <SolidColorBrush x:Key="TertiaryContainer" Color="#1D3557" />
+    <SolidColorBrush x:Key="OnTertiaryContainer" Color="#BFDBFE" />
     <SolidColorBrush x:Key="Surface" Color="#14161D" />
+    <SolidColorBrush x:Key="SurfaceDim" Color="#0F1117" />
+    <SolidColorBrush x:Key="SurfaceLowest" Color="#1D202A" />
     <SolidColorBrush x:Key="SurfaceLow" Color="#181B24" />
     <SolidColorBrush x:Key="SurfaceContainer" Color="#232734" />
     <SolidColorBrush x:Key="SurfaceHigh" Color="#2A2F3E" />
+    <SolidColorBrush x:Key="SurfaceHighest" Color="#323849" />
     <SolidColorBrush x:Key="OnSurface" Color="#F3F4F6" />
     <SolidColorBrush x:Key="OnSurfaceVariant" Color="#A1A7B8" />
     <SolidColorBrush x:Key="Outline" Color="#5A6175" />
     <SolidColorBrush x:Key="OutlineVariant" Color="#2E3342" />
     <SolidColorBrush x:Key="Success" Color="#22C55E" />
     <SolidColorBrush x:Key="Error" Color="#F87171" />
+    <SolidColorBrush x:Key="ErrorContainer" Color="#451216" />
+    <SolidColorBrush x:Key="OnErrorContainer" Color="#FECACA" />
     <SolidColorBrush x:Key="Warning" Color="#F59E0B" />
+    <SolidColorBrush x:Key="TerminalSurface" Color="#101218" />
+    <SolidColorBrush x:Key="TerminalDim" Color="#1D202A" />
+    <SolidColorBrush x:Key="TerminalMuted" Color="#9CA3AF" />
+    <SolidColorBrush x:Key="TerminalSuccess" Color="#4ADE80" />
     <SolidColorBrush x:Key="ConnSsh" Color="#FB923C" />
     <SolidColorBrush x:Key="ConnVnc" Color="#E879F9" />
     <SolidColorBrush x:Key="ConnRdp" Color="#60A5FA" />
+
+    <FontFamily x:Key="HeadlineFont">avares://SentryBox/Assets/Fonts#Outfit</FontFamily>
+    <FontFamily x:Key="BodyFont">avares://SentryBox/Assets/Fonts#Public Sans</FontFamily>
+    <FontFamily x:Key="MonoFont">avares://SentryBox/Assets/Fonts#Fira Code</FontFamily>
+    <FontFamily x:Key="IconFont">avares://SentryBox/Assets/Fonts#Material Symbols Outlined</FontFamily>
   </Application.Resources>
   <Application.Styles>
     <FluentTheme>
@@ -27,15 +46,35 @@
         <ColorPaletteResources x:Key="Dark" Accent="#FB923C" RegionColor="#14161D" />
       </FluentTheme.Palettes>
     </FluentTheme>
+    <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
     <Style Selector="Window">
+      <Setter Property="Icon" Value="/Assets/SentryBox.ico" />
       <Setter Property="Background" Value="{StaticResource Surface}" />
       <Setter Property="Foreground" Value="{StaticResource OnSurface}" />
+      <Setter Property="FontFamily" Value="{StaticResource BodyFont}" />
+      <Setter Property="FontSize" Value="13" />
     </Style>
+
+    <!-- Texto -->
     <Style Selector="TextBlock.muted">
       <Setter Property="Foreground" Value="{StaticResource OnSurfaceVariant}" />
     </Style>
     <Style Selector="TextBlock.title">
-      <Setter Property="FontSize" Value="20" />
+      <Setter Property="FontFamily" Value="{StaticResource HeadlineFont}" />
+      <Setter Property="FontSize" Value="22" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.headline">
+      <Setter Property="FontFamily" Value="{StaticResource HeadlineFont}" />
+      <Setter Property="FontSize" Value="18" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.heading">
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.label">
+      <Setter Property="FontSize" Value="13" />
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style Selector="TextBlock.section">
@@ -43,17 +82,142 @@
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="Foreground" Value="{StaticResource OnSurfaceVariant}" />
     </Style>
+    <Style Selector="TextBlock.mono">
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="SelectableTextBlock.mono">
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBlock.icon">
+      <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+      <Setter Property="FontSize" Value="18" />
+      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- Botones -->
+    <Style Selector="Button">
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.secondary">
+      <Setter Property="Background" Value="{StaticResource SurfaceLowest}" />
+      <Setter Property="BorderBrush" Value="{StaticResource OutlineVariant}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="12,5" />
+    </Style>
+    <Style Selector="Button.secondary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource SurfaceContainer}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Outline}" />
+    </Style>
     <Style Selector="Button.primary">
       <Setter Property="Background" Value="{StaticResource Primary}" />
       <Setter Property="Foreground" Value="{StaticResource OnPrimary}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Primary}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="12,5" />
+    </Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource PrimaryContainer}" />
+      <Setter Property="BorderBrush" Value="{StaticResource PrimaryContainer}" />
+      <Setter Property="Foreground" Value="{StaticResource OnPrimary}" />
+    </Style>
+    <Style Selector="Button.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource PrimarySoft}" />
+      <Setter Property="BorderBrush" Value="{StaticResource PrimarySoft}" />
+      <Setter Property="Foreground" Value="{StaticResource OnSurfaceVariant}" />
+    </Style>
+    <Style Selector="Button.danger">
+      <Setter Property="Background" Value="{StaticResource ErrorContainer}" />
+      <Setter Property="Foreground" Value="{StaticResource OnErrorContainer}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Error}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="12,5" />
+    </Style>
+    <Style Selector="Button.ghost">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="4" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Foreground" Value="{StaticResource OnSurfaceVariant}" />
+    </Style>
+    <Style Selector="Button.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource SurfaceContainer}" />
+      <Setter Property="Foreground" Value="{StaticResource OnSurface}" />
     </Style>
     <Style Selector="ToggleButton.chip">
       <Setter Property="CornerRadius" Value="12" />
       <Setter Property="Padding" Value="9,3" />
       <Setter Property="FontSize" Value="12" />
-      <Setter Property="Background" Value="{StaticResource SurfaceLow}" />
+      <Setter Property="Background" Value="{StaticResource SurfaceLowest}" />
       <Setter Property="BorderBrush" Value="{StaticResource OutlineVariant}" />
       <Setter Property="BorderThickness" Value="1" />
+    </Style>
+
+    <!-- Campos -->
+    <Style Selector="TextBox">
+      <Setter Property="Background" Value="{StaticResource SurfaceLowest}" />
+      <Setter Property="BorderBrush" Value="{StaticResource OutlineVariant}" />
+      <Setter Property="CornerRadius" Value="6" />
+    </Style>
+    <Style Selector="ComboBox">
+      <Setter Property="Background" Value="{StaticResource SurfaceLowest}" />
+      <Setter Property="BorderBrush" Value="{StaticResource OutlineVariant}" />
+      <Setter Property="CornerRadius" Value="6" />
+    </Style>
+
+    <!-- Superficies -->
+    <!-- Enlace de apoyo (coral de Ko-fi, como en la Mac): se rellena al pasar el ratón. -->
+    <Style Selector="Button.kofi">
+      <Setter Property="Background" Value="#1FFF5E5B" />
+      <Setter Property="BorderBrush" Value="#8CFF5E5B" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="Padding" Value="10,4" />
+      <Setter Property="Foreground" Value="#FF5E5B" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.kofi:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#E6FF5E5B" />
+      <Setter Property="BorderBrush" Value="#FF5E5B" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{StaticResource SurfaceLowest}" />
+      <Setter Property="BorderBrush" Value="{StaticResource OutlineVariant}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="14" />
+    </Style>
+    <Style Selector="Border.pill">
+      <Setter Property="CornerRadius" Value="9999" />
+      <Setter Property="Padding" Value="7,1" />
+      <Setter Property="Background" Value="{StaticResource SurfaceHigh}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.pill > TextBlock">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{StaticResource OnSurfaceVariant}" />
+    </Style>
+    <Style Selector="Border.tag">
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="5,1" />
+      <Setter Property="Background" Value="{StaticResource SurfaceHigh}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.tag > TextBlock">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{StaticResource OnSurfaceVariant}" />
+    </Style>
+    <Style Selector="Border.tag.linux">
+      <Setter Property="Background" Value="{StaticResource TertiaryContainer}" />
+    </Style>
+    <Style Selector="Border.tag.linux > TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource OnTertiaryContainer}" />
     </Style>
   </Application.Styles>
 </Application>

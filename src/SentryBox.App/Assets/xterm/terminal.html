@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="xterm.css">
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); }
+  #term { position: absolute; inset: 0; }
+  .xterm .xterm-viewport { scrollbar-width: thin; scrollbar-color: #3A3F4B transparent; }
+</style>
+<script src="xterm.js"></script>
+<script src="addon-fit.js"></script>
+<script src="addon-unicode11.js"></script>
+<script src="addon-web-links.js"></script>
+<script src="addon-webgl.js"></script>
+</head>
+<body>
+<div id="term"></div>
+<script>
+// Puente con SentryBox: lo que escribe el usuario sale por postMessage; lo que llega del servidor entra por sb.write.
+(() => {
+  const cfg = /*CONFIG*/;
+  const post = m => {
+    const s = JSON.stringify(m);
+    if (typeof invokeCSharpAction === 'function') invokeCSharpAction(s);
+    else if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage(s);
+  };
+  window.addEventListener('error', e => post({ t: 'log', s: 'JS: ' + e.message + ' @' + e.lineno }));
+  document.documentElement.style.setProperty('--bg', cfg.theme.background);
+  const term = new Terminal({
+    fontFamily: cfg.fontFamily, fontSize: cfg.fontSize, lineHeight: 1.0,
+    cursorBlink: true, cursorStyle: 'block', scrollback: 10000, allowProposedApi: true,
+    theme: cfg.theme, macOptionIsMeta: false, rightClickSelectsWord: false, drawBoldTextInBrightColors: false,
+  });
+  const fit = new FitAddon.FitAddon();
+  term.loadAddon(fit);
+  term.loadAddon(new Unicode11Addon.Unicode11Addon());
+  term.unicode.activeVersion = '11';
+  term.loadAddon(new WebLinksAddon.WebLinksAddon((e, uri) => post({ t: 'link', url: uri })));
+  term.open(document.getElementById('term'));
+  try {
+    const gl = new WebglAddon.WebglAddon();
+    gl.onContextLoss(() => gl.dispose());
+    term.loadAddon(gl);
+  } catch (e) { /* sin WebGL: dibuja con DOM */ }
+
+  const resize = () => { try { fit.fit(); } catch (e) {} };
+  new ResizeObserver(resize).observe(document.getElementById('term'));
+  term.onResize(s => post({ t: 'resize', cols: s.cols, rows: s.rows }));
+  term.onData(d => post({ t: 'data', d }));
+  term.onBinary(d => post({ t: 'bin', d }));
+  term.onTitleChange(s => post({ t: 'title', s }));
+
+  // Como Windows Terminal: Ctrl+C copia si hay selección (si no, va al shell); Ctrl+V y Ctrl+Mayús+V pegan;
+  // Ctrl+Mayús+C copia. Los atajos de SentryBox (Ctrl+Mayús+T, Ctrl+K…) se pasan a la app.
+  term.attachCustomKeyEventHandler(e => {
+    if (e.type !== 'keydown') return true;
+    const k = e.key.toLowerCase();
+    if (e.ctrlKey && !e.altKey && k === 'c' && (e.shiftKey || term.hasSelection())) {
+      if (term.hasSelection()) { post({ t: 'copy', s: term.getSelection() }); term.clearSelection(); }
+      e.preventDefault(); return false;
+    }
+    if (e.ctrlKey && !e.altKey && k === 'v') { post({ t: 'paste' }); e.preventDefault(); return false; }
+    if (e.ctrlKey && e.shiftKey && (k === 't' || k === 'w')) { post({ t: 'key', k: 'ctrl+shift+' + k }); return false; }
+    if (e.ctrlKey && !e.shiftKey && k === 'k') { post({ t: 'key', k: 'ctrl+k' }); return false; }
+    if (e.key === 'F11') { post({ t: 'key', k: 'f11' }); return false; }
+    return true;
+  });
+  // Clic derecho: copia la selección o pega (como Windows Terminal).
+  document.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    if (term.hasSelection()) { post({ t: 'copy', s: term.getSelection() }); term.clearSelection(); }
+    else post({ t: 'paste' });
+  });
+
+  const decode = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  window.sb = {
+    write: b64 => term.write(decode(b64)),
+    text: s => term.write(s),
+    paste: s => term.paste(s),
+    focus: () => term.focus(),
+    fit: resize,
+    size: () => JSON.stringify({ cols: term.cols, rows: term.rows }),
+  };
+  resize();
+  term.focus();
+  post({ t: 'ready', cols: term.cols, rows: term.rows });
+})();
+</script>
+</body>
+</html>

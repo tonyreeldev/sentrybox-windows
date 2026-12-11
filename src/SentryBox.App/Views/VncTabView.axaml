@@ -1,0 +1,147 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SentryBox.App.ViewModels"
+             xmlns:views="using:SentryBox.App.Views"
+             xmlns:app="using:SentryBox.App"
+             xmlns:vnc="using:SentryBox.Core.Vnc"
+             x:Class="SentryBox.App.Views.VncTabView"
+             x:DataType="vm:VncTabViewModel">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.strip">
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{StaticResource TerminalMuted}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.strip.good">
+      <Setter Property="Foreground" Value="{StaticResource TerminalSuccess}" />
+    </Style>
+    <Style Selector="Button.tool">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="6,3" />
+      <Setter Property="Foreground" Value="{StaticResource TerminalMuted}" />
+    </Style>
+    <Style Selector="Button.tool:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource TerminalDim}" />
+    </Style>
+    <Style Selector="Button.tool:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Opacity" Value="0.45" />
+    </Style>
+  </UserControl.Styles>
+
+  <!-- Pantalla remota enmarcada como la terminal: franja superior (destino, cifrado y herramientas) e inferior. -->
+  <Border x:Name="Frame" Margin="16" Background="{StaticResource TerminalSurface}" BorderBrush="{StaticResource OutlineVariant}"
+          BorderThickness="1" CornerRadius="8" Padding="12,10" ClipToBounds="True">
+    <DockPanel>
+      <Border x:Name="Header" DockPanel.Dock="Top" BorderBrush="{StaticResource TerminalDim}" BorderThickness="0,0,0,1"
+              Padding="4,0,4,8" Margin="0,0,0,8">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" Margin="12,0,0,0">
+            <TextBlock Classes="strip" Classes.good="{Binding StatusGood}" Text="{Binding StatusText}" Margin="0,0,8,0"
+                       ToolTip.Tip="{Binding FooterText}" />
+            <Button Classes="tool" ToolTip.Tip="Escala y calidad">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Classes="icon" FontSize="16" Text="{x:Static app:Icons.Tune}" />
+                <TextBlock Classes="strip" Text="Ajustar" />
+              </StackPanel>
+              <Button.Flyout>
+                <MenuFlyout>
+                  <MenuItem Header="Ajustar a la ventana" Command="{Binding SetFitCommand}" ToggleType="Radio"
+                            IsChecked="{Binding FitToWindow, Mode=OneWay}" />
+                  <MenuItem Header="Tamaño real (1:1)" Command="{Binding SetActualCommand}" ToggleType="Radio"
+                            IsChecked="{Binding !FitToWindow, Mode=OneWay}" />
+                  <Separator />
+                  <MenuItem Header="Calidad automática" Command="{Binding SetQualityModeCommand}"
+                            CommandParameter="{x:Static vnc:QualityMode.Automatic}" />
+                  <MenuItem Header="Calidad máxima (sin pérdida)" Command="{Binding SetQualityModeCommand}"
+                            CommandParameter="{x:Static vnc:QualityMode.Best}" />
+                  <MenuItem Header="Rápida (para conexiones lentas)" Command="{Binding SetQualityModeCommand}"
+                            CommandParameter="{x:Static vnc:QualityMode.Fast}" />
+                </MenuFlyout>
+              </Button.Flyout>
+            </Button>
+            <Button Classes="tool" Command="{Binding SendCtrlAltDelCommand}" IsEnabled="{Binding IsLive}"
+                    ToolTip.Tip="Enviar Ctrl+Alt+Supr al servidor">
+              <TextBlock Classes="strip" Text="Ctrl+Alt+Supr" />
+            </Button>
+            <Button Classes="tool" Click="OnTypeClipboard" IsEnabled="{Binding IsLive}"
+                    ToolTip.Tip="Escribir el portapapeles como texto (para pantallas de inicio de sesión o servidores sin portapapeles)">
+              <TextBlock Classes="icon" FontSize="16" Text="{x:Static app:Icons.ContentPaste}" />
+            </Button>
+            <Button Classes="tool" Click="OnFullScreen" ToolTip.Tip="Pantalla completa (F11)">
+              <TextBlock Classes="icon" FontSize="16" Text="{x:Static app:Icons.Fullscreen}" />
+            </Button>
+            <Button x:Name="PopOutButton" Classes="tool" Click="OnPopOut"
+                    ToolTip.Tip="Abrir en ventana propia">
+              <TextBlock Classes="icon" FontSize="16" Text="{x:Static app:Icons.OpenInNew}" />
+            </Button>
+            <Button x:Name="BringBackButton" Classes="tool" Command="{Binding BringBackCommand}" IsVisible="False"
+                    ToolTip.Tip="Volver a la pestaña de la ventana principal">
+              <TextBlock Classes="icon" FontSize="16" Text="{x:Static app:Icons.PictureInPicture}" />
+            </Button>
+          </StackPanel>
+          <TextBlock Classes="strip" Text="{Binding HeaderText}" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+      </Border>
+
+      <Border x:Name="Footer" DockPanel.Dock="Bottom" BorderBrush="{StaticResource TerminalDim}" BorderThickness="0,1,0,0"
+              Padding="4,8,4,0" Margin="0,8,0,0">
+        <TextBlock Classes="strip" Text="{Binding FooterText}" TextTrimming="CharacterEllipsis" />
+      </Border>
+
+      <Panel>
+        <ScrollViewer x:Name="Scroller" Background="Black">
+          <views:VncScreen x:Name="Screen" />
+        </ScrollViewer>
+
+        <!-- En pantalla completa: botón para salir, arriba al centro -->
+        <Button x:Name="ExitFull" IsVisible="False" Classes="secondary" Opacity="0.85" Click="OnFullScreen"
+                HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,6,0,0"
+                ToolTip.Tip="Salir de pantalla completa (F11)">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBlock Classes="icon" FontSize="16" Text="{x:Static app:Icons.Close}" />
+            <TextBlock Text="Salir de pantalla completa · F11" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+
+        <!-- Conectando / sesión terminada -->
+        <Border IsVisible="{Binding ShowOverlay}" Background="#D9101218">
+          <Border Classes="card" MaxWidth="560" Padding="22,18" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <StackPanel Spacing="12">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <ProgressBar IsIndeterminate="True" Width="18" Height="18" MinWidth="18" IsVisible="{Binding IsConnecting}" />
+                <TextBlock Classes="label" Text="{Binding Server.Name}" VerticalAlignment="Center" />
+                <TextBlock Classes="mono muted" Text="{Binding Address}" VerticalAlignment="Center" />
+              </StackPanel>
+              <TextBlock TextWrapping="Wrap" Text="{Binding Message}" />
+              <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" IsVisible="{Binding CanReconnect}">
+                <Button Classes="secondary" Content="Cerrar pestaña" Command="{Binding CloseCommand}" />
+                <Button Classes="secondary" Content="Escribir contraseña" Command="{Binding EnterPasswordCommand}"
+                        IsVisible="{Binding WrongPassword}" />
+                <Button Classes="secondary" Content="{Binding ExternalLabel}" Command="{Binding OpenExternalCommand}"
+                        IsVisible="{Binding ShowExternal}"
+                        ToolTip.Tip="TigerVNC o RealVNC Viewer hablan los cifrados que el visor integrado todavía no soporta" />
+                <Button Classes="primary" Content="Reconectar" Command="{Binding ReconnectCommand}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </Border>
+
+        <!-- En la ventana principal, mientras la pantalla está en su ventana propia -->
+        <Border x:Name="DetachedNote" IsVisible="False" Background="{StaticResource TerminalSurface}">
+          <StackPanel Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <TextBlock Classes="icon" FontSize="34" Text="{x:Static app:Icons.OpenInNew}" HorizontalAlignment="Center"
+                       Foreground="{StaticResource OnSurfaceVariant}" />
+            <TextBlock Classes="headline" Text="Abierta en una ventana propia" HorizontalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+              <Button Classes="secondary" Content="Mostrar la ventana" Click="OnShowWindow" />
+              <Button Classes="primary" Content="Traer aquí" Command="{Binding BringBackCommand}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </Panel>
+    </DockPanel>
+  </Border>
+</UserControl>

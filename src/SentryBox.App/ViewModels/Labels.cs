@@ -9,6 +9,17 @@ public static class Labels
     public static readonly IValueConverter Status =
         new FuncValueConverter<StatusFilter, string>(f => f == StatusFilter.All ? "Todos los estados" : f.Label());
 
+    // Botón de filtros: naranja (Primary) cuando hay un filtro puesto; si no, los colores de siempre.
+    private static readonly Avalonia.Media.IBrush PrimaryBrush = Avalonia.Media.Brush.Parse("#FB923C");
+    private static readonly Avalonia.Media.IBrush OutlineVariantBrush = Avalonia.Media.Brush.Parse("#2E3342");
+    private static readonly Avalonia.Media.IBrush MutedBrush = Avalonia.Media.Brush.Parse("#A1A7B8");
+
+    public static readonly IValueConverter ActiveBorder =
+        new FuncValueConverter<bool, Avalonia.Media.IBrush>(on => on ? PrimaryBrush : OutlineVariantBrush);
+
+    public static readonly IValueConverter ActiveForeground =
+        new FuncValueConverter<bool, Avalonia.Media.IBrush>(on => on ? PrimaryBrush : MutedBrush);
+
     public static readonly IValueConverter Os =
         new FuncValueConverter<ServerOS, string>(o => o == ServerOS.Windows ? "Windows" : "Linux");
 

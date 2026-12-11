@@ -1,0 +1,120 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:SentryBox.App.ViewModels"
+        xmlns:app="using:SentryBox.App"
+        x:Class="SentryBox.App.Views.SettingsWindow"
+        x:DataType="vm:SettingsViewModel"
+        Title="Ajustes de SentryBox" Width="600" Height="680" MinWidth="520" MinHeight="420"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+  <Window.Styles>
+    <Style Selector="TextBlock.hint">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{StaticResource OnSurfaceVariant}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="Border.row">
+      <Setter Property="Background" Value="{StaticResource SurfaceLowest}" />
+      <Setter Property="BorderBrush" Value="{StaticResource OutlineVariant}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="12,8" />
+      <Setter Property="Margin" Value="0,0,0,6" />
+    </Style>
+  </Window.Styles>
+  <DockPanel Margin="22">
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+      <Button DockPanel.Dock="Right" Classes="primary" Content="Cerrar" IsDefault="True" IsCancel="True" Click="OnClose" />
+      <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+        <TextBlock Classes="hint" Text="{Binding Version, StringFormat='SentryBox {0}'}" VerticalAlignment="Center" />
+        <Button Classes="kofi" Command="{Binding OpenKofiCommand}" ToolTip.Tip="Abre ko-fi.com/tonyreel en el navegador">
+          <TextBlock Text="¿Te sirve SentryBox? Invítame un café en Ko-fi ↗" FontSize="12" />
+        </Button>
+      </StackPanel>
+    </DockPanel>
+    <ScrollViewer>
+      <StackPanel Spacing="20" Margin="0,0,10,0">
+        <TextBlock Classes="title" Text="Ajustes" />
+
+        <StackPanel Spacing="8">
+          <TextBlock Classes="section" Text="AL INICIAR" />
+          <ToggleSwitch IsChecked="{Binding OpenAtLogin}" OnContent="Abrir al iniciar sesión" OffContent="Abrir al iniciar sesión" />
+          <TextBlock Classes="hint"
+                     Text="Con servidores marcados con «Vigilar», SentryBox arranca en la bandeja del sistema y avisa si un disco se llena, la CPU o la RAM siguen altas o un servidor deja de responder. Al cerrar la ventana sigue vigilando; «Salir de SentryBox» (en la bandeja) deja de vigilar." />
+          <TextBlock Foreground="{StaticResource Error}" FontSize="12" Text="{Binding LoginError}"
+                     IsVisible="{Binding LoginError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <Button Classes="secondary" HorizontalAlignment="Left" Content="Ver la bienvenida otra vez" Command="{Binding ShowWelcomeCommand}" />
+        </StackPanel>
+
+        <StackPanel Spacing="8" IsVisible="{Binding HasAlerts}">
+          <TextBlock Classes="section" Text="AVISOS" />
+          <ToggleSwitch IsChecked="{Binding Silenced}" OnContent="Silenciar avisos" OffContent="Silenciar avisos" />
+          <TextBlock Classes="hint" Text="Mientras estén silenciados no llegan notificaciones; los avisos siguen a la vista en la bandeja y en Inicio." />
+          <Border Classes="row" IsVisible="{Binding NotificationsDisabled}">
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Classes="secondary" Content="Abrir notificaciones" Command="{Binding OpenNotificationSettingsCommand}" />
+              <TextBlock Classes="hint" VerticalAlignment="Center" Foreground="{StaticResource Warning}"
+                         Text="Windows tiene desactivadas las notificaciones de SentryBox." />
+            </DockPanel>
+          </Border>
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+          <TextBlock Classes="section" Text="TERMINAL LOCAL" />
+          <ComboBox ItemsSource="{Binding ShellOptions}" SelectedItem="{Binding Shell}" MinWidth="320">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:ShellOption">
+                <TextBlock Text="{Binding Label}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+          <TextBlock Classes="hint" Text="Se usa en las terminales locales nuevas (Ctrl+Mayús+T)." />
+          <TextBlock Classes="hint" Text="{Binding Appearance}" />
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+          <TextBlock Classes="section" Text="APPS Y COMPONENTES" />
+          <ItemsControl ItemsSource="{Binding Components}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ComponentRow">
+                <Border Classes="row">
+                  <DockPanel>
+                    <Border DockPanel.Dock="Right" Classes="pill" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding State}" />
+                    </Border>
+                    <StackPanel Spacing="2">
+                      <TextBlock Classes="label" Text="{Binding Name}" />
+                      <TextBlock Classes="hint" Text="{Binding Detail}" />
+                    </StackPanel>
+                  </DockPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+          <TextBlock Classes="section" Text="DATOS" />
+          <TextBlock Classes="hint"
+                     Text="Las contraseñas SSH y VNC están en el Administrador de credenciales de Windows, nunca en estos archivos." />
+          <ItemsControl ItemsSource="{Binding DataPaths}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:DataPathRow">
+                <Border Classes="row">
+                  <DockPanel>
+                    <Button DockPanel.Dock="Right" Classes="ghost" Command="{Binding OpenCommand}" ToolTip.Tip="Mostrar en la carpeta">
+                      <TextBlock Classes="icon" Text="{x:Static app:Icons.FolderOpen}" />
+                    </Button>
+                    <StackPanel Spacing="2">
+                      <TextBlock Classes="label" Text="{Binding Label}" />
+                      <TextBlock Classes="hint" FontFamily="{StaticResource MonoFont}" Text="{Binding Shown}" />
+                    </StackPanel>
+                  </DockPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

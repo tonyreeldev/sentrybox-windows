@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SentryBox.Core;
+using SentryBox.Core.Files;
 
 namespace SentryBox.App.ViewModels;
 
@@ -10,19 +11,92 @@ public sealed partial class MainViewModel : ObservableObject
 {
     private readonly ServerCatalog _catalog;
     private readonly HealthCheck.Probe? _probe;
+    private readonly SshSessionPool? _pool;
     private readonly Dictionary<Guid, ServerHealth> _health = [];
+    private readonly Dictionary<Guid, ServerMonitorViewModel> _monitors = [];
+
+    /// <summary>Avisos de los servidores vigilados (disco, CPU, RAM, «no responde»).</summary>
+    public Core.Monitor.AlertCenter? Alerts { get; }
+
+    /// <summary>Cambió algo que muestra el ícono de la bandeja: servidores vigilados, sus lecturas o sus avisos.</summary>
+    public event Action? WatchChanged;
+
+    /// <summary>Servidores con «Vigilar» (con SSH).</summary>
+    public IReadOnlyList<Server> WatchedServers => [.. _catalog.Servers.Where(s => s.Watch && s.Ssh is not null)];
+    public bool HasWatched => _catalog.Servers.Any(s => s.Watch && s.Ssh is not null);
+
+    /// <summary>Muestra el detalle de un servidor (clic en una notificación o en el menú de la bandeja).</summary>
+    public void Reveal(Guid id)
+    {
+        if (Entries.OfType<ServerItemViewModel>().FirstOrDefault(i => i.Server.Id == id) is { } item) ShowDetails(item);
+        else if (_catalog.Find(id) is { } s)
+        {
+            Search = "";
+            ProtocolFilter = ProtocolFilter.All;
+            StatusFilter = StatusFilter.All;
+            if (Entries.OfType<ServerItemViewModel>().FirstOrDefault(i => i.Server.Id == id) is { } again) ShowDetails(again);
+        }
+    }
+
+    /// <summary>Lecturas del monitor (CPU, RAM, discos, procesos) por la conexión SSH abierta, y de los vigilados.</summary>
+    public Core.Monitor.MonitorCenter? Monitor { get; }
     private Guid? _selectedId;
 
-    public MainViewModel(ServerCatalog catalog, bool secretsAreTemporary = false, HealthCheck.Probe? probe = null)
+    public MainViewModel(ServerCatalog catalog, bool secretsAreTemporary = false, HealthCheck.Probe? probe = null,
+        SshSessionPool? pool = null, Core.Monitor.INotifier? notifier = null)
     {
+        if (notifier is not null)
+        {
+            Alerts = new Core.Monitor.AlertCenter(notifier);
+            Alerts.Changed += () => { foreach (var id in _monitors.Keys) RefreshMonitor(id); RefreshHome(); WatchChanged?.Invoke(); };
+        }
         _catalog = catalog;
         _probe = probe;
+        _pool = pool;
+        if (pool is not null)
+        {
+            Monitor = new Core.Monitor.MonitorCenter(new Core.Monitor.SshMonitorReader(pool));
+            Monitor.Changed += id => Avalonia.Threading.Dispatcher.UIThread.Post(() => { RefreshMonitor(id); WatchChanged?.Invoke(); });
+            // Cada lectura alimenta las alertas (solo cuentan los servidores con «Vigilar»), con el servidor actual.
+            Monitor.Observed += (server, o, now) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (_catalog.Find(server.Id) is { } current) Alerts?.Handle(current, o, now);
+            });
+            // El saludo SSH dice otro sistema: se corrige lo guardado (como en la Mac).
+            Monitor.OsMismatch += (server, os) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (_catalog.Find(server.Id) is { } current && current.Os != os)
+                    try { _catalog.Save(current with { Os = os }, null, null); Rebuild(); } catch { /* se reintenta en la próxima lectura */ }
+            });
+        }
         SecretsNotice = secretsAreTemporary ? "Modo desarrollo: las contraseñas se guardan solo en memoria." : null;
         Chips = [.. Enum.GetValues<ProtocolFilter>().Select(f => new FilterChipViewModel(f, this))];
         Chips[0].IsSelected = true;
     }
 
     public ObservableCollection<object> Entries { get; } = [];
+    public ObservableCollection<TabViewModel> Tabs { get; } = [];
+
+    /// <summary>Quien responde a las preguntas de la conexión (huellas, contraseñas): la ventana.</summary>
+    public ISshPrompts? Prompts { get; set; }
+
+    /// <summary>Pestaña a la vista; null = el detalle del servidor elegido.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowingDetail), nameof(IsHome))]
+    public partial TabViewModel? SelectedTab { get; set; }
+
+    public bool ShowingDetail => SelectedTab is null;
+
+    /// <summary>A la vista está Inicio (ni pestaña ni servidor elegido): el botón Inicio se resalta.</summary>
+    public bool IsHome => SelectedTab is null && Selected is null;
+    public bool HasTabs => Tabs.Count > 0;
+
+    partial void OnSelectedTabChanged(TabViewModel? value)
+    {
+        foreach (var t in Tabs) t.IsSelected = t == value;
+        OnPropertyChanged(nameof(CanOpenFiles));
+    }
+
     public IReadOnlyList<FilterChipViewModel> Chips { get; }
     public IReadOnlyList<StatusFilter> StatusOptions { get; } = Enum.GetValues<StatusFilter>();
     public string? SecretsNotice { get; }
@@ -54,6 +128,8 @@ public sealed partial class MainViewModel : ObservableObject
             _selectedId = item.Server.Id;
             Selected = item;
             ConfirmingDelete = false;
+            // Como en el diseño: si el servidor ya tiene una terminal abierta, se va a ella.
+            SelectedTab = Tabs.LastOrDefault(t => ServerOf(t) == item.Server.Id);
             OnPropertyChanged();
         }
     }
@@ -78,9 +154,296 @@ public sealed partial class MainViewModel : ObservableObject
         var timer = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
         timer.Tick += async (_, _) => await RefreshHealthAsync();
         timer.Start();
+        if (Monitor is null) return;
+        var monitorTimer = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        monitorTimer.Tick += (_, _) => MonitorTick();
+        monitorTimer.Start();
     }
 
-    private ServerStatus StatusOf(Server s) => ServerStatus.From(_health.GetValueOrDefault(s.Id), sessionOpen: false);
+    /// <summary>Servidores con una terminal SSH conectada: su monitor se lee cada 5 s por esa conexión.</summary>
+    private HashSet<Guid> LiveSshServers() =>
+        [.. Tabs.OfType<SshTerminalTabViewModel>().Where(t => t.IsLive).Select(t => t.Server.Id)];
+
+    private void MonitorTick()
+    {
+        if (Monitor is null) return;
+        var live = LiveSshServers();
+        Monitor.Tick(_catalog.Servers, live, DateTimeOffset.Now);
+        Alerts?.Prune(WatchedServers.Select(s => s.Id).ToHashSet());
+        var now = DateTimeOffset.Now;
+        foreach (var (id, vm) in _monitors)
+            if (_catalog.Find(id) is { } server) vm.Refresh(Monitor, server, live.Contains(id), now, AlertsOf(id, now));
+    }
+
+    private void RefreshMonitor(Guid id)
+    {
+        if (Monitor is null || !_monitors.TryGetValue(id, out var vm) || _catalog.Find(id) is not { } server) return;
+        vm.Refresh(Monitor, server, LiveSshServers().Contains(id), DateTimeOffset.Now, AlertsOf(id, DateTimeOffset.Now));
+    }
+
+    private IReadOnlyList<string> AlertsOf(Guid id, DateTimeOffset now) =>
+        Alerts?.Active.TryGetValue(id, out var a) == true
+            ? [.. a.Values.OrderBy(x => x.Kind.ToString(), StringComparer.Ordinal).Select(x => "Aviso: " + Core.Monitor.AlertText.MenuLine(x, now))]
+            : [];
+
+    /// <summary>El monitor de un servidor con SSH (el mismo objeto siempre); null sin SSH o sin conexión posible.</summary>
+    public ServerMonitorViewModel? MonitorOf(Server s)
+    {
+        if (Monitor is null || s.Ssh is null) return null;
+        if (!_monitors.TryGetValue(s.Id, out var vm))
+        {
+            vm = new ServerMonitorViewModel(s.Id);
+            _monitors[s.Id] = vm;
+            vm.Refresh(Monitor, s, LiveSshServers().Contains(s.Id), DateTimeOffset.Now, AlertsOf(s.Id, DateTimeOffset.Now));
+        }
+        return vm;
+    }
+
+    /// <summary>Al cerrar la app: suelta las conexiones de «Vigilar».</summary>
+    public void StopMonitor() => Monitor?.Stop();
+
+    private ServerStatus StatusOf(Server s) => ServerStatus.From(_health.GetValueOrDefault(s.Id),
+        sessionOpen: Tabs.Any(t => ServerOf(t) == s.Id && t switch
+        {
+            SshTerminalTabViewModel ssh => ssh.IsLive,
+            VncTabViewModel vnc => vnc.IsLive,
+            _ => false,
+        }));
+
+    private static Guid? ServerOf(TabViewModel t) => t switch
+    {
+        SshTerminalTabViewModel ssh => ssh.Server.Id,
+        VncTabViewModel vnc => vnc.Server.Id,
+        FilesTabViewModel files => files.Server.Id,
+        _ => null,
+    };
+
+    public Server? CurrentServer(Guid id) => _catalog.Find(id);
+
+    /// <summary>Latencia de la última comprobación (para la franja de la terminal).</summary>
+    public int? LatencyOf(Guid id) => _health.GetValueOrDefault(id)?.LatencyMs;
+
+    public string SavedLabel => _catalog.Servers.Count == 1 ? "1 guardado" : $"{_catalog.Servers.Count} guardados";
+
+    /// <summary>Hay algún filtro puesto (el botón de filtros se resalta).</summary>
+    public bool FilterActive => ProtocolFilter != ProtocolFilter.All || StatusFilter != StatusFilter.All;
+
+    /// <summary>Ver el detalle de un servidor aunque tenga una terminal abierta (menú de la tarjeta).</summary>
+    public void ShowDetails(ServerItemViewModel item)
+    {
+        SelectedEntry = item;
+        SelectedTab = null;
+    }
+
+    /// <summary>Ctrl+K: el selector rápido sobre todos los servidores (sin los filtros de la lista).</summary>
+    public QuickSwitcherViewModel CreateSwitcher() => new(_catalog.Servers, StatusOf, GoToServer);
+
+    /// <summary>
+    /// Ir: a su última pestaña abierta, o a su ficha. Conectar: terminal SSH, o pantalla VNC, o escritorio remoto.
+    /// Si la búsqueda o los filtros de la lista lo ocultan, se quitan.
+    /// </summary>
+    public void GoToServer(Server server, bool connect)
+    {
+        ServerItemViewModel? Find() => Entries.OfType<ServerItemViewModel>().FirstOrDefault(i => i.Server.Id == server.Id);
+        var item = Find();
+        if (item is null)
+        {
+            Search = "";
+            ProtocolFilter = ProtocolFilter.All;
+            StatusFilter = StatusFilter.All;
+            item = Find();
+        }
+        if (item is null) return;
+        SelectedEntry = item;
+        if (connect) OpenDefault();
+    }
+
+    public void OpenTerminalFor(ServerItemViewModel item)
+    {
+        SelectedEntry = item;
+        OpenTerminal();
+    }
+
+    /// <summary>Una terminal se conectó o se cerró: el punto de estado lo refleja.</summary>
+    public void SessionsChanged() => Rebuild();
+
+    public bool CanOpenTerminal => Selected?.HasSsh == true && _pool is not null;
+
+    public bool CanOpenRdp => Selected?.HasRdp == true;
+    public bool CanOpenVnc => Selected?.HasVnc == true;
+
+    partial void OnSelectedChanged(ServerItemViewModel? value)
+    {
+        OnPropertyChanged(nameof(IsHome));
+        OnPropertyChanged(nameof(CanOpenFiles));
+        OnPropertyChanged(nameof(CanOpenTerminal));
+        OnPropertyChanged(nameof(CanOpenRdp));
+        OnPropertyChanged(nameof(CanOpenVnc));
+    }
+
+    /// <summary>Quien responde a las preguntas de VNC (huella RealVNC, contraseña): la ventana.</summary>
+    public IVncPrompts? VncPrompts { get; set; }
+
+    /// <summary>Pruebas: cliente RFB falso.</summary>
+    public Func<Server, Core.Vnc.VncCredentials, Core.Vnc.VncKnownHosts, Core.Vnc.RfbClient>? VncClientFactory { get; set; }
+    public Core.Vnc.VncKnownHosts? VncKnownHosts { get; set; }
+
+    /// <summary>Abre la pantalla remota (VNC integrado) del servidor elegido en una pestaña nueva.</summary>
+    [RelayCommand]
+    public void OpenVnc()
+    {
+        if (Selected?.Server is not { Vnc: not null } server || VncPrompts is null) return;
+        var tab = new VncTabViewModel(this, server, _catalog.Secrets, VncPrompts, VncKnownHosts, VncClientFactory);
+        AddTab(tab);
+        tab.Start();
+    }
+
+    /// <summary>«Guardar contraseña» en la pregunta de VNC: al Administrador de credenciales y marcada en el servidor.</summary>
+    public void SaveVncPassword(Guid id, string password, string? user)
+    {
+        if (_catalog.Find(id) is not { Vnc: { } vnc } server) return;
+        try
+        {
+            _catalog.Save(server with { Vnc = vnc with { HasPassword = true, User = string.IsNullOrEmpty(user) ? vnc.User : user } },
+                sshPassword: null, vncPassword: password);
+            Rebuild();
+        }
+        catch (Exception e) { Error = $"No se pudo guardar la contraseña VNC: {e.Message}"; }
+    }
+
+    /// <summary>Quién abre el .rdp (en las pruebas, uno falso que no lanza mstsc).</summary>
+    public Func<Server, string> RdpLauncher { get; set; } = s => RemoteDesktop.Open(s);
+
+    /// <summary>Abre Conexión a Escritorio remoto (mstsc) con el .rdp del servidor elegido.</summary>
+    [RelayCommand]
+    public void OpenRdp()
+    {
+        if (Selected?.Server is not { Rdp: not null } server) return;
+        try { RdpLauncher(server); Error = null; }
+        catch (Exception e) { Error = $"No se pudo abrir el escritorio remoto: {e.Message}"; }
+    }
+
+    /// <summary>Doble clic en una tarjeta: terminal si tiene SSH; si no, pantalla VNC; si no, escritorio remoto.</summary>
+    public void OpenDefault()
+    {
+        if (CanOpenTerminal) OpenTerminal();
+        else if (CanOpenVnc) OpenVnc();
+        else if (CanOpenRdp) OpenRdp();
+    }
+
+    /// <summary>Abre una terminal SSH del servidor elegido en una pestaña nueva.</summary>
+    [RelayCommand]
+    public void OpenTerminal()
+    {
+        if (Selected?.Server is not { Ssh: not null } server || _pool is null || Prompts is null) return;
+        var tab = new SshTerminalTabViewModel(this, server, _pool, Prompts);
+        AddTab(tab);
+    }
+
+    /// <summary>Servidor del botón SFTP: el de la terminal SSH a la vista o, si no, el elegido en la lista.</summary>
+    private Server? FilesTarget => SelectedTab switch
+    {
+        SshTerminalTabViewModel ssh => ssh.Server,
+        FilesTabViewModel files => files.Server,
+        _ => Selected?.Server is { Ssh: not null } s ? s : null,
+    };
+
+    public bool CanOpenFiles => FilesTarget is { Ssh: not null } && _pool is not null && Prompts is not null;
+
+    /// <summary>Abre el explorador de archivos (SFTP) del servidor en una pestaña nueva; usa la conexión SSH compartida.</summary>
+    [RelayCommand]
+    public void OpenFiles()
+    {
+        if (FilesTarget is not { Ssh: not null } target || _pool is null || Prompts is null) return;
+        var server = _catalog.Find(target.Id) ?? target;
+        var pool = _pool;
+        var prompts = Prompts;
+        var tab = new FilesTabViewModel(this, server, async ct =>
+        {
+            // SSH.NET hace parte del saludo de forma síncrona: fuera del hilo de la interfaz.
+            var lease = await Task.Run(() => pool.Acquire(_catalog.Find(server.Id) ?? server, prompts, ct), ct);
+            try { return await Task.Run(() => SftpRemoteFiles.Open(lease, ct), ct); }
+            catch { lease.Dispose(); throw; }
+        });
+        AddTab(tab);
+        _ = tab.Start();
+    }
+
+    [RelayCommand]
+    public void NewLocalTerminal() =>
+        AddTab(new LocalTerminalTabViewModel(this, Tabs.OfType<LocalTerminalTabViewModel>().Count() + 1, Settings.ShellExecutable()));
+
+    /// <summary>Preferencias (bienvenida vista, shell local). Sin almacén (pruebas): en memoria.</summary>
+    public SettingsStore? SettingsStore { get; init; }
+
+    private AppSettings? _settings;
+
+    public AppSettings Settings
+    {
+        get => _settings ??= SettingsStore?.Load() ?? new AppSettings();
+        set
+        {
+            _settings = value;
+            try { SettingsStore?.Save(value); }
+            catch (Exception e) { Error = $"No se pudieron guardar los ajustes: {e.Message}"; }
+            OnPropertyChanged();
+        }
+    }
+
+    [RelayCommand] private void ShowDetail() => SelectedTab = null;
+
+    private void AddTab(TabViewModel tab)
+    {
+        Tabs.Add(tab);
+        RefreshHome();
+        OnPropertyChanged(nameof(HasTabs));
+        SelectedTab = tab;
+    }
+
+    public void CloseTab(TabViewModel tab)
+    {
+        var index = Tabs.IndexOf(tab);
+        if (index < 0) return;
+        tab.Shutdown();
+        Tabs.RemoveAt(index);
+        OnPropertyChanged(nameof(HasTabs));
+        if (SelectedTab == tab) SelectedTab = Tabs.Count == 0 ? null : Tabs[Math.Min(index, Tabs.Count - 1)];
+        Rebuild();
+    }
+
+    /// <summary>Al cerrar la ventana: corta todas las sesiones.</summary>
+    public void Shutdown()
+    {
+        foreach (var t in Tabs) t.Shutdown();
+        StopMonitor();
+        _pool?.CloseAll();
+    }
+
+    public ImportViewModel CreateImport(string? path = null) =>
+        new(_catalog, path ?? SshConfigLoader.DefaultPath, imported =>
+        {
+            Rebuild();
+            _ = RefreshHealthAsync();
+        });
+
+    /// <summary>Inicio: lo que se ve sin servidor ni pestaña elegidos.</summary>
+    public HomeViewModel Home { get; } = new();
+
+    private void RefreshHome() => Home.Refresh(_catalog.Servers, StatusOf, MonitorOf,
+        Alerts is null ? [] : Alerts.Rows(_catalog.Servers).Select(r => (r.Server, Core.Monitor.AlertText.MenuLine(r.Alert, DateTimeOffset.Now))),
+        Tabs, s => GoToServer(s, connect: false), t => SelectedTab = t, DateTime.Now);
+
+    /// <summary>Volver a Inicio: sin servidor elegido y sin pestaña a la vista (las pestañas siguen abiertas).</summary>
+    [RelayCommand]
+    public void GoHome()
+    {
+        _selectedId = null;
+        Selected = null;
+        ConfirmingDelete = false;
+        SelectedTab = null;
+        OnPropertyChanged(nameof(SelectedEntry));
+        RefreshHome();
+    }
 
     private void Rebuild()
     {
@@ -93,23 +456,26 @@ public sealed partial class MainViewModel : ObservableObject
             Entries.Add(new GroupHeaderViewModel(g.Group, g.Servers.Count, g.Servers.Count(s => StatusOf(s).IsOnline)));
             foreach (var s in g.Servers)
             {
-                var item = new ServerItemViewModel(s, StatusOf(s));
+                var item = new ServerItemViewModel(s, StatusOf(s), MonitorOf(s));
                 if (s.Id == _selectedId) selected = item;
                 Entries.Add(item);
             }
         }
         // La selección se mantiene aunque el filtro la oculte; desaparece si se borró el servidor.
         var stillThere = _selectedId is { } id ? _catalog.Find(id) : null;
-        Selected = selected ?? (stillThere is null ? null : new ServerItemViewModel(stillThere, StatusOf(stillThere)));
+        Selected = selected ?? (stillThere is null ? null : new ServerItemViewModel(stillThere, StatusOf(stillThere), MonitorOf(stillThere)));
         if (stillThere is null) _selectedId = null;
         OnPropertyChanged(nameof(SelectedEntry));
 
         foreach (var c in Chips) c.Count = ServerFilter.Count(all, c.Filter);
+        OnPropertyChanged(nameof(SavedLabel));
+        OnPropertyChanged(nameof(FilterActive));
         var online = all.Count(s => StatusOf(s).IsOnline);
         Summary = (all.Count == 1 ? "1 servidor" : $"{all.Count} servidores") + (online > 0 ? $" · {online} en línea" : "");
         EmptyMessage = Entries.Count > 0 ? null
             : all.Count == 0 ? "Todavía no hay servidores. Agrega uno con «Nuevo»."
             : "Ningún servidor coincide con la búsqueda o los filtros.";
+        RefreshHome();
     }
 
     /// <summary>Prueba todos los servidores a la vez (cada 30 s desde la ventana).</summary>
@@ -133,10 +499,15 @@ public sealed partial class MainViewModel : ObservableObject
             NewServerKind.WindowsVnc => "Nuevo servidor · Windows (VNC)",
             NewServerKind.WindowsRdp => "Nuevo servidor · Windows (RDP)",
             _ => "Nuevo servidor · Linux (SSH)",
-        }, Save);
+        }, Save) { Tester = Tester };
 
     public ServerFormViewModel? CreateEditForm() =>
-        Selected is { } item ? new ServerFormViewModel(ServerDraft.From(item.Server), "Editar servidor", Save) : null;
+        Selected is { } item ? new ServerFormViewModel(ServerDraft.From(item.Server), "Editar servidor", Save) { Tester = Tester } : null;
+
+    /// <summary>«Probar conexión» del formulario (null sin conexiones SSH, como en las pruebas).</summary>
+    private Func<string, SshAccess?, int?, int?, Task<ConnectionReport>>? Tester => _pool is { } pool
+        ? (host, ssh, vnc, rdp) => ConnectionTest.Run(host, ssh, vnc, rdp, pool.Connector)
+        : null;
 
     private void Save(Server server, string? sshPassword, string? vncPassword)
     {
@@ -189,9 +560,12 @@ public sealed class GroupHeaderViewModel(string title, int count, int online)
     public string Detail { get; } = online > 0 ? $"{online}/{count}" : $"{count}";
 }
 
-public sealed class ServerItemViewModel(Server server, ServerStatus status)
+public sealed class ServerItemViewModel(Server server, ServerStatus status, ServerMonitorViewModel? monitor = null)
 {
     public Server Server { get; } = server;
+    /// <summary>Monitor del servidor (solo con SSH).</summary>
+    public ServerMonitorViewModel? Monitor { get; } = monitor;
+    public bool HasMonitor => Monitor is not null;
     public string Name => Server.Name;
     public string Host => Server.Host;
     public string OsLabel => Server.Os == ServerOS.Windows ? "Windows" : "Linux";
@@ -202,6 +576,28 @@ public sealed class ServerItemViewModel(Server server, ServerStatus status)
     public bool IsOnline => status.IsOnline;
     public bool IsOffline => status == ServerStatus.Offline;
     public string StatusLabel => status.Label;
+    public bool IsLinux => Server.Os == ServerOS.Linux;
+
+    /// <summary>Segunda línea de la tarjeta: usuario@host:puerto si hay SSH; si no, la dirección.</summary>
+    public string AccessLine => Server.Ssh is { } ssh ? $"{ssh.User}@{Server.Host}:{ssh.Port}" : Server.Host;
+
+    /// <summary>Ícono de cómo entra por SSH: llave (clave o agente) o candado (contraseña).</summary>
+    public string? AuthIcon => Server.Ssh?.Auth switch
+    {
+        SshAuth.Password => Icons.Lock,
+        null => null,
+        _ => Icons.Key,
+    };
+
+    public bool HasAuthIcon => AuthIcon is not null;
+
+    public string AuthTip => Server.Ssh?.Auth switch
+    {
+        SshAuth.Password => "Contraseña en el Administrador de credenciales",
+        SshAuth.Key k => $"Clave {Path.GetFileName(k.Path)}",
+        SshAuth.Agent => "Agente SSH",
+        _ => "",
+    };
 
     /// <summary>Líneas del detalle: un acceso por línea.</summary>
     public IReadOnlyList<string> Accesses => [

@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:SentryBox.App.ViewModels"
         xmlns:core="using:SentryBox.Core"
+        xmlns:app="using:SentryBox.App"
         x:Class="SentryBox.App.Views.ServerFormWindow"
         x:DataType="vm:ServerFormViewModel"
         Title="{Binding Title}" Width="560" Height="680" CanResize="True"
@@ -19,18 +20,73 @@
     </Style>
   </Window.Styles>
   <DockPanel Margin="20">
-    <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,12">
-      <TextBlock Classes="title" Text="{Binding Title}" />
-      <TextBlock Classes="muted" FontSize="12" Text="{Binding SecretsHint}" />
+    <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="0,0,0,12">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Content="Cargar desde archivo…" Click="OnLoadFile" VerticalAlignment="Top"
+                ToolTip.Tip="Config de OpenSSH o de Tabby, clave privada o pública, clave .ppk de PuTTY o una nota con IP y usuario" />
+        <StackPanel Spacing="2">
+          <TextBlock Classes="title" Text="{Binding Title}" />
+          <TextBlock Classes="muted" FontSize="12" Text="{Binding SecretsHint}" TextWrapping="Wrap" />
+        </StackPanel>
+      </DockPanel>
+      <Border Classes="card" Padding="10,8" IsVisible="{Binding HasFileHosts}">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Classes="ghost" Command="{Binding DismissFileHostsCommand}" ToolTip.Tip="Cerrar">
+            <TextBlock Classes="icon" FontSize="14" Text="{x:Static app:Icons.Close}" />
+          </Button>
+          <StackPanel Spacing="6">
+            <TextBlock FontSize="12.5" Text="{Binding FileName, StringFormat='Varios hosts en {0}. ¿Cuál cargo?'}" />
+            <ItemsControl ItemsSource="{Binding FileHosts}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="core:ImportedHost">
+                  <Button Classes="secondary" Margin="0,0,6,6" Content="{Binding Alias}" ToolTip.Tip="{Binding HostName}"
+                          Command="{Binding $parent[Window].((vm:ServerFormViewModel)DataContext).ChooseFileHostCommand}"
+                          CommandParameter="{Binding}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+      <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding LoadedFrom, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <TextBlock Classes="icon" FontSize="16" Text="{x:Static app:Icons.Check}" Foreground="{StaticResource Success}" />
+        <TextBlock FontSize="12.5" Foreground="{StaticResource Success}" TextWrapping="Wrap" Text="{Binding LoadedFrom}" />
+      </StackPanel>
     </StackPanel>
 
     <StackPanel DockPanel.Dock="Bottom" Spacing="10" Margin="0,12,0,0">
       <TextBlock Foreground="{StaticResource Error}" TextWrapping="Wrap" Text="{Binding Error}"
                  IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
-      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-        <Button Content="Cancelar" IsCancel="True" Click="OnCancel" />
-        <Button Classes="primary" Content="Guardar" IsDefault="True" Click="OnSave" />
-      </StackPanel>
+      <Border Classes="card" IsVisible="{Binding HasTestResult}">
+        <StackPanel Spacing="6">
+          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsTesting}">
+            <ProgressBar IsIndeterminate="True" Width="80" VerticalAlignment="Center" />
+            <TextBlock Classes="muted" FontSize="12" Text="Probando la conexión…" />
+          </StackPanel>
+          <ItemsControl ItemsSource="{Binding TestLines}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:DiagnosisRow">
+                <DockPanel Margin="0,2">
+                  <TextBlock DockPanel.Dock="Left" Classes="icon" FontSize="16" Text="{Binding Icon}" Foreground="{Binding Brush}"
+                             VerticalAlignment="Top" Margin="0,0,8,0" />
+                  <TextBlock FontSize="12.5" TextWrapping="Wrap" Text="{Binding Text}" />
+                </DockPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+      <DockPanel>
+        <Button DockPanel.Dock="Left" Content="{Binding TestLabel}" Command="{Binding TestCommand}" IsVisible="{Binding CanTest}"
+                ToolTip.Tip="Comprueba nombre, puerto, tipo de servidor, clave e inicio de sesión (sin enviar contraseñas)" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+          <Button Content="Cancelar" IsCancel="True" Click="OnCancel" />
+          <Button Classes="primary" Content="Guardar" IsDefault="True" Click="OnSave" />
+        </StackPanel>
+      </DockPanel>
     </StackPanel>
 
     <ScrollViewer>

@@ -1,0 +1,527 @@
+<!DOCTYPE html><html lang="es"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Terminal, servidores y SFTP — Términa</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#FB923C',
+        'on-primary': '#1A120B',
+        'primary-container': '#EA580C',
+        'on-primary-container': '#232120',
+        'secondary': '#60A5FA',
+        'on-secondary': '#0A192F',
+        'secondary-container': '#1E3A5F',
+        'on-secondary-container': '#DBEAFE',
+        'tertiary': '#3B82F6',
+        'on-tertiary': '#1E1E1E',
+        'tertiary-container': '#1D3557',
+        'on-tertiary-container': '#BFDBFE',
+        'error': '#F87171',
+        'on-error': '#3B0A0A',
+        'error-container': '#451216',
+        'on-error-container': '#FECACA',
+        'success': '#22C55E',
+        'on-success': '#052E16',
+        'success-container': '#143523',
+        'on-success-container': '#86EFAC',
+        'warning': '#F59E0B',
+        'on-warning': '#1A120B',
+        'warning-container': '#3B280A',
+        'on-warning-container': '#FDE68A',
+        'background': '#14161D',
+        'on-background': '#F3F4F6',
+        'surface': '#14161D',
+        'surface-dim': '#0F1117',
+        'surface-bright': '#252936',
+        'surface-container-lowest': '#1D202A',
+        'surface-container-low': '#181B24',
+        'surface-container': '#232734',
+        'surface-container-high': '#2A2F3E',
+        'surface-container-highest': '#323849',
+        'on-surface': '#F3F4F6',
+        'surface-variant': '#2A2F3E',
+        'on-surface-variant': '#A1A7B8',
+        'outline': '#5A6175',
+        'outline-variant': '#2E3342',
+        'terminal-surface': '#101218',
+        'on-terminal-surface': '#F3F4F6',
+        'terminal-dim': '#1D202A',
+        'terminal-muted': '#9CA3AF',
+        'terminal-accent': '#FB923C',
+        'terminal-prompt': '#60A5FA',
+        'terminal-success': '#4ADE80',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'headline': ['"Outfit"', 'sans-serif'],
+        'title': ['"Public Sans"', 'sans-serif'],
+        'body': ['"Public Sans"', 'sans-serif'],
+        'label': ['"Public Sans"', 'sans-serif'],
+        'mono': ['"Fira Code"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '17px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['12px', { lineHeight: '17px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&amp;family=Outfit:wght@500;600;700&amp;family=Public+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body">
+  <div class="min-h-[1024px] flex flex-col bg-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Title & Mixed Tabs Bar -->
+    <header class="bg-surface-container-low border-b border-outline-variant px-gutter-lg py-gutter-sm flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-md min-w-0 flex-1">
+        <div class="flex items-center gap-gutter-sm shrink-0 pr-gutter-sm border-r border-outline-variant">
+          <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">terminal</span>
+          <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface">Términa</span>
+        </div>
+
+        <!-- Mixed Tabs: Local + SSH -->
+        <div data-component-id="tabs-with-icon" data-component-type="tabs" data-component-variant="with-icon" class="flex items-center gap-gutter-xs overflow-x-auto">
+          <div role="tablist" aria-label="Pestañas de terminal y SSH" class="flex items-center gap-gutter-xs">
+            <button role="tab" id="tab-local" aria-selected="true" aria-controls="panel-local" tabindex="0" onclick="switchTab(&#39;local&#39;)" class="inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded bg-surface-container-lowest text-on-surface border border-outline-variant transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">terminal</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">zsh — local</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm px-gutter-xs py-0.5 rounded-full bg-surface-container text-on-surface-variant">LOCAL</span>
+            </button>
+
+            <button role="tab" id="tab-ssh-linux" aria-selected="false" aria-controls="panel-ssh-linux" tabindex="-1" onclick="switchTab(&#39;ssh-linux&#39;)" class="inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[16px] text-tertiary" aria-hidden="true">dns</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">prod-api-01</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm px-gutter-xs py-0.5 rounded-full bg-tertiary-container text-on-tertiary-container">SSH</span>
+            </button>
+
+            <button role="tab" id="tab-ssh-win" aria-selected="false" aria-controls="panel-ssh-win" tabindex="-1" onclick="switchTab(&#39;ssh-win&#39;)" class="inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[16px] text-secondary" aria-hidden="true">computer</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">win-build-02</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm px-gutter-xs py-0.5 rounded-full bg-surface-container-high text-on-surface-variant">SSH</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Global Actions -->
+      <div class="flex items-center gap-gutter-sm shrink-0">
+        <!-- COMPONENT: button-with-icon -->
+        <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-xs rounded bg-surface-container-lowest text-on-surface border border-outline-variant hover:bg-surface-container transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">add</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Nueva terminal</span>
+        </button>
+
+        <!-- COMPONENT: button-primary -->
+        <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" onclick="toggleSftp()" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-xs rounded bg-primary text-on-primary border border-primary hover:bg-primary-container transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">folder_open</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">SFTP</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace: Server Sidebar + Terminal & Collapsible SFTP -->
+    <div class="flex-1 grid grid-cols-12 min-h-0">
+
+      <!-- Left Sidebar: Server List -->
+      <aside class="col-span-3 bg-surface-container-low border-r border-outline-variant p-gutter-lg flex flex-col gap-gutter-lg">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Servidores</h2>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-surface-container-high text-on-surface-variant tabular-nums">4 guardados</span>
+        </div>
+
+        <!-- Search Servers -->
+        <!-- COMPONENT: input-field-icon -->
+        <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="flex flex-col gap-gutter-xs w-full">
+          <span class="sr-only">Filtrar servidores</span>
+          <div class="relative flex items-center">
+            <span aria-hidden="true" class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-gutter-md pointer-events-none">search</span>
+            <input type="search" placeholder="Buscar alias o IP..." class="w-full pl-9 pr-gutter-md py-gutter-sm rounded bg-surface-container-lowest text-on-surface font-body text-body-md border border-outline-variant placeholder:text-on-surface-variant focus:border-primary focus:ring-1 focus:ring-primary">
+          </div>
+        </label>
+
+        <!-- Server Entries -->
+        <nav aria-label="Lista de servidores SSH" class="flex flex-col gap-gutter-sm flex-1">
+          <button type="button" onclick="switchTab(&#39;ssh-linux&#39;)" class="w-full text-left p-gutter-md rounded-md bg-surface-container-lowest border border-outline-variant hover:border-primary transition-colors duration-state-change flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="w-2 h-2 rounded-full bg-success shrink-0" aria-hidden="true"></span>
+                <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">prod-api-01</span>
+              </div>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm px-gutter-xs py-0.5 rounded bg-tertiary-container text-on-tertiary-container">Ubuntu</span>
+            </div>
+            <div class="flex items-center justify-between gap-gutter-sm text-on-surface-variant">
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">deploy@10.24.8.14:22</span>
+              <span class="material-symbols-outlined text-[15px] text-on-surface-variant" title="Clave en Llavero">key</span>
+            </div>
+          </button>
+
+          <button type="button" onclick="switchTab(&#39;ssh-win&#39;)" class="w-full text-left p-gutter-md rounded-md bg-surface-container-lowest border border-outline-variant hover:border-primary transition-colors duration-state-change flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="w-2 h-2 rounded-full bg-success shrink-0" aria-hidden="true"></span>
+                <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">win-build-02</span>
+              </div>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm px-gutter-xs py-0.5 rounded bg-surface-container-high text-on-surface-variant">Windows</span>
+            </div>
+            <div class="flex items-center justify-between gap-gutter-sm text-on-surface-variant">
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">ci@10.24.9.30:22</span>
+              <span class="material-symbols-outlined text-[15px] text-on-surface-variant" title="Contraseña en Llavero">lock</span>
+            </div>
+          </button>
+
+          <button type="button" class="w-full text-left p-gutter-md rounded-md bg-surface-container-lowest border border-outline-variant hover:border-primary transition-colors duration-state-change flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="w-2 h-2 rounded-full bg-outline shrink-0" aria-hidden="true"></span>
+                <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">staging-db</span>
+              </div>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm px-gutter-xs py-0.5 rounded bg-surface-container-high text-on-surface-variant">Debian</span>
+            </div>
+            <div class="flex items-center justify-between gap-gutter-sm text-on-surface-variant">
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">postgres@10.24.8.40:22</span>
+              <span class="material-symbols-outlined text-[15px] text-on-surface-variant" title="Clave en Llavero">key</span>
+            </div>
+          </button>
+
+          <button type="button" class="w-full text-left p-gutter-md rounded-md bg-surface-container-lowest border border-outline-variant hover:border-primary transition-colors duration-state-change flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="w-2 h-2 rounded-full bg-outline shrink-0" aria-hidden="true"></span>
+                <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">bastion-gw</span>
+              </div>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm px-gutter-xs py-0.5 rounded bg-surface-container-high text-on-surface-variant">Bastión</span>
+            </div>
+            <div class="flex items-center justify-between gap-gutter-sm text-on-surface-variant">
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">ops@198.51.100.8:2222</span>
+              <span class="material-symbols-outlined text-[15px] text-on-surface-variant" title="Clave en Llavero">key</span>
+            </div>
+          </button>
+        </nav>
+
+        <!-- Sidebar Footer Actions -->
+        <div class="pt-gutter-md border-t border-outline-variant flex flex-col gap-gutter-sm">
+          <!-- COMPONENT: button-secondary -->
+          <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-surface-container-lowest text-on-surface border border-outline-variant hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">upload_file</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Importar ~/.ssh/config</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Main Stage: Terminal Viewport + Collapsible Bottom SFTP -->
+      <main class="col-span-9 flex flex-col min-w-0 bg-surface">
+
+        <!-- Terminal Panels -->
+        <section class="flex-1 p-gutter-lg flex flex-col gap-gutter-md">
+          <!-- Active Local Terminal Panel -->
+          <div role="tabpanel" id="panel-local" aria-labelledby="tab-local" tabindex="0" class="flex-1 bg-terminal-surface text-on-terminal-surface rounded-md border border-outline-variant p-gutter-lg font-mono text-mono-md flex flex-col justify-between">
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between text-terminal-muted border-b border-terminal-dim pb-gutter-sm mb-gutter-xs">
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">zsh 5.9 — Oh My Posh (macOS / Windows / Linux)</span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">120x32</span>
+              </div>
+
+              <div>
+                <span class="text-terminal-prompt">carlos@macbook</span>
+                <span class="text-terminal-muted"> ~/proyectos/api-core </span>
+                <span class="text-terminal-accent">main</span>
+                <span class="text-terminal-success"> ✓</span>
+              </div>
+              <div class="text-on-terminal-surface">❯ git status -s</div>
+              <div class="text-terminal-muted pl-gutter-md">M  docker-compose.yml</div>
+              <div class="text-terminal-muted pl-gutter-md">M  nginx.conf</div>
+
+              <div class="mt-gutter-sm">
+                <span class="text-terminal-prompt">carlos@macbook</span>
+                <span class="text-terminal-muted"> ~/proyectos/api-core </span>
+                <span class="text-terminal-accent">main</span>
+                <span class="text-terminal-success"> ✓</span>
+              </div>
+              <div class="text-on-terminal-surface">❯ claude --version</div>
+              <div class="text-terminal-muted pl-gutter-md">2.1.4 (Claude Code)</div>
+
+              <div class="mt-gutter-sm flex items-center gap-gutter-xs">
+                <span class="text-terminal-prompt">carlos@macbook</span>
+                <span class="text-terminal-muted"> ~/proyectos/api-core </span>
+                <span class="text-terminal-accent">main</span>
+                <span class="text-terminal-success"> ✓</span>
+              </div>
+              <div class="flex items-center gap-gutter-xs text-on-terminal-surface">
+                <span>❯</span>
+                <span class="inline-block w-2 h-4 bg-terminal-accent"></span>
+              </div>
+            </div>
+
+            <div class="pt-gutter-md border-t border-terminal-dim flex items-center justify-between text-terminal-muted">
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">Shell nativa sin capa de IA · Ctrl+Shift+T nueva pestaña</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">UTF-8</span>
+            </div>
+          </div>
+
+          <!-- SSH Linux Panel (Hidden by default) -->
+          <div role="tabpanel" id="panel-ssh-linux" aria-labelledby="tab-ssh-linux" tabindex="0" hidden class="flex-1 bg-terminal-surface text-on-terminal-surface rounded-md border border-outline-variant p-gutter-lg font-mono text-mono-md flex flex-col justify-between">
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between text-terminal-muted border-b border-terminal-dim pb-gutter-sm mb-gutter-xs">
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">SSH — deploy@10.24.8.14:22 (Ed25519 · Llavero)</span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-terminal-success">Conectado · 18 ms</span>
+              </div>
+              <div class="text-terminal-muted">Welcome to Ubuntu 24.04.1 LTS (GNU/Linux 6.8.0-45-generic x86_64)</div>
+              <div class="mt-gutter-sm">
+                <span class="text-terminal-success">deploy@prod-api-01</span>:<span class="text-terminal-prompt">/var/www/api</span>$ ls -la
+              </div>
+              <div class="text-terminal-muted">drwxr-xr-x  5 deploy deploy  4096 Dec  8 07:42 .</div>
+              <div class="text-terminal-muted">-rw-r--r--  1 deploy deploy  4915 Dec  8 07:40 docker-compose.yml</div>
+              <div class="text-terminal-muted">-rw-------  1 deploy deploy   812 Dec  5 19:12 .env.production</div>
+            </div>
+            <div class="pt-gutter-md border-t border-terminal-dim flex items-center justify-between text-terminal-muted">
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">known_hosts verificado · SHA256:9xK4m...pQ2</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">SFTP activo</span>
+            </div>
+          </div>
+
+          <!-- SSH Windows Panel (Hidden by default) -->
+          <div role="tabpanel" id="panel-ssh-win" aria-labelledby="tab-ssh-win" tabindex="0" hidden class="flex-1 bg-terminal-surface text-on-terminal-surface rounded-md border border-outline-variant p-gutter-lg font-mono text-mono-md flex flex-col justify-between">
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between text-terminal-muted border-b border-terminal-dim pb-gutter-sm mb-gutter-xs">
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">SSH — ci@10.24.9.30:22 (Windows Server 2022 OpenSSH)</span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-terminal-success">Conectado · 24 ms</span>
+              </div>
+              <div class="text-on-terminal-surface">PS C:\Users\ci\builds&gt; dotnet --info</div>
+              <div class="text-terminal-muted">.NET SDK 8.0.404 (win-x64)</div>
+            </div>
+            <div class="pt-gutter-md border-t border-terminal-dim flex items-center justify-between text-terminal-muted">
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">PowerShell 7.4 · Credencial en Llavero</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">SFTP activo</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Collapsible Bottom SFTP Pane -->
+        <section id="sftp-pane" aria-label="Explorador SFTP" class="border-t border-outline-variant bg-surface-container-low px-gutter-lg py-gutter-md flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between gap-gutter-md">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="flex items-center gap-gutter-xs">
+                <span class="material-symbols-outlined text-[18px] text-tertiary" aria-hidden="true">folder_shared</span>
+                <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">SFTP — prod-api-01</h3>
+              </div>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm px-gutter-sm py-gutter-xs rounded bg-surface-container-lowest border border-outline-variant text-on-surface-variant">/var/www/api</span>
+            </div>
+
+            <div class="flex items-center gap-gutter-sm">
+              <!-- COMPONENT: button-secondary -->
+              <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-surface-container-lowest text-on-surface border border-outline-variant hover:bg-surface-container transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">upload</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md">Subir archivo</span>
+              </button>
+
+              <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-surface-container-lowest text-on-surface border border-outline-variant hover:bg-surface-container transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-[16px] text-on-surface-variant" aria-hidden="true">create_new_folder</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md">Nueva carpeta</span>
+              </button>
+
+              <!-- COMPONENT: button-icon -->
+              <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" onclick="toggleSftp()" aria-label="Ocultar panel SFTP" class="inline-flex items-center justify-center w-8 h-8 rounded bg-transparent text-on-surface-variant hover:bg-surface-container hover:text-on-surface">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">keyboard_arrow_down</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- SFTP File Table -->
+          <!-- COMPONENT: table-standard -->
+          <div data-component-id="table-standard" data-component-type="table" data-component-variant="standard" class="w-full overflow-x-auto bg-surface-container-lowest border border-outline-variant rounded-md">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-surface-container-low border-b border-outline-variant">
+                <tr>
+                  <th scope="col" class="px-gutter-md py-gutter-xs text-on-surface-variant">
+                    <span data-design-text-token="label-md" class="font-label text-label-md">Nombre</span>
+                  </th>
+                  <th scope="col" class="px-gutter-md py-gutter-xs text-on-surface-variant">
+                    <span data-design-text-token="label-md" class="font-label text-label-md">Tamaño</span>
+                  </th>
+                  <th scope="col" class="px-gutter-md py-gutter-xs text-on-surface-variant">
+                    <span data-design-text-token="label-md" class="font-label text-label-md">Permisos</span>
+                  </th>
+                  <th scope="col" class="px-gutter-md py-gutter-xs text-on-surface-variant">
+                    <span data-design-text-token="label-md" class="font-label text-label-md">Modificado</span>
+                  </th>
+                  <th scope="col" class="px-gutter-md py-gutter-xs text-on-surface-variant text-right">
+                    <span data-design-text-token="label-md" class="font-label text-label-md">Acción</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-outline-variant">
+                <tr class="hover:bg-surface-container-low transition-colors duration-state-change">
+                  <td class="px-gutter-md py-gutter-xs text-on-surface">
+                    <div class="flex items-center gap-gutter-sm">
+                      <span class="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">folder</span>
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">backups/</span>
+                    </div>
+                  </td>
+                  <td class="px-gutter-md py-gutter-xs text-on-surface-variant tabular-nums">
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm">—</span>
+                  </td>
+                  <td class="px-gutter-md py-gutter-xs text-on-surface-variant tabular-nums">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">drwxr-xr-x</span>
+                  </td>
+                  <td class="px-gutter-md py-gutter-xs text-on-surface-variant tabular-nums">
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm">Hoy, 07:15</span>
+                  </td>
+                  <td class="px-gutter-md py-gutter-xs text-right">
+                    <button type="button" class="text-primary hover:underline font-label text-label-md">Abrir</button>
+                  </td>
+                </tr>
+
+                <tr class="hover:bg-surface-container-low transition-colors duration-state-change">
+                  <td class="px-gutter-md py-gutter-xs text-on-surface">
+                    <div class="flex items-center gap-gutter-sm">
+                      <span class="material-symbols-outlined text-[16px] text-on-surface-variant" aria-hidden="true">description</span>
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">docker-compose.yml</span>
+                    </div>
+                  </td>
+                  <td class="px-gutter-md py-gutter-xs text-on-surface-variant tabular-nums">
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm">4.8 KB</span>
+                  </td>
+                  <td class="px-gutter-md py-gutter-xs text-on-surface-variant tabular-nums">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">-rw-r--r--</span>
+                  </td>
+                  <td class="px-gutter-md py-gutter-xs text-on-surface-variant tabular-nums">
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm">Hoy, 07:40</span>
+                  </td>
+                  <td class="px-gutter-md py-gutter-xs text-right">
+                    <button type="button" class="text-primary hover:underline font-label text-label-md">Editar (.bak)</button>
+                  </td>
+                </tr>
+
+                <tr class="hover:bg-surface-container-low transition-colors duration-state-change">
+                  <td class="px-gutter-md py-gutter-xs text-on-surface">
+                    <div class="flex items-center gap-gutter-sm">
+                      <span class="material-symbols-outlined text-[16px] text-on-surface-variant" aria-hidden="true">settings</span>
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">nginx.conf</span>
+                    </div>
+                  </td>
+                  <td class="px-gutter-md py-gutter-xs text-on-surface-variant tabular-nums">
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm">2.1 KB</span>
+                  </td>
+                  <td class="px-gutter-md py-gutter-xs text-on-surface-variant tabular-nums">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">-rw-r--r--</span>
+                  </td>
+                  <td class="px-gutter-md py-gutter-xs text-on-surface-variant tabular-nums">
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm">Ayer, 18:04</span>
+                  </td>
+                  <td class="px-gutter-md py-gutter-xs text-right">
+                    <button type="button" class="text-primary hover:underline font-label text-label-md">Descargar</button>
+                  </td>
+                </tr>
+
+                <tr class="hover:bg-surface-container-low transition-colors duration-state-change">
+                  <td class="px-gutter-md py-gutter-xs text-on-surface">
+                    <div class="flex items-center gap-gutter-sm">
+                      <span class="material-symbols-outlined text-[16px] text-on-surface-variant" aria-hidden="true">lock</span>
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">.env.production</span>
+                    </div>
+                  </td>
+                  <td class="px-gutter-md py-gutter-xs text-on-surface-variant tabular-nums">
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm">812 B</span>
+                  </td>
+                  <td class="px-gutter-md py-gutter-xs text-on-surface-variant tabular-nums">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">-rw-------</span>
+                  </td>
+                  <td class="px-gutter-md py-gutter-xs text-on-surface-variant tabular-nums">
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm">05 dic, 19:12</span>
+                  </td>
+                  <td class="px-gutter-md py-gutter-xs text-right">
+                    <button type="button" class="text-primary hover:underline font-label text-label-md">Descargar</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <script>
+    function switchTab(id) {
+      const tabs = ['local', 'ssh-linux', 'ssh-win'];
+      tabs.forEach(t => {
+        const btn = document.getElementById('tab-' + t);
+        const panel = document.getElementById('panel-' + t);
+        const active = t === id;
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        btn.setAttribute('tabindex', active ? '0' : '-1');
+        if (active) {
+          btn.classList.add('bg-surface-container-lowest', 'text-on-surface', 'border', 'border-outline-variant');
+          btn.classList.remove('text-on-surface-variant');
+          panel.removeAttribute('hidden');
+        } else {
+          btn.classList.remove('bg-surface-container-lowest', 'text-on-surface', 'border', 'border-outline-variant');
+          btn.classList.add('text-on-surface-variant');
+          panel.setAttribute('hidden', '');
+        }
+      });
+    }
+
+    function toggleSftp() {
+      const pane = document.getElementById('sftp-pane');
+      if (pane.hasAttribute('hidden')) {
+        pane.removeAttribute('hidden');
+      } else {
+        pane.setAttribute('hidden', '');
+      }
+    }
+  </script>
+
+
+</body></html>

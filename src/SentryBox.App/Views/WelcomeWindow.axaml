@@ -1,0 +1,75 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:app="using:SentryBox.App"
+        x:Class="SentryBox.App.Views.WelcomeWindow"
+        Title="Bienvenido a SentryBox" Width="600" SizeToContent="Height" CanResize="False" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Background="{StaticResource SurfaceLow}">
+  <Window.Styles>
+    <Style Selector="TextBlock.detail">
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="Foreground" Value="{StaticResource OnSurfaceVariant}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.icon.item">
+      <Setter Property="FontSize" Value="20" />
+      <Setter Property="Foreground" Value="{StaticResource Primary}" />
+      <Setter Property="Width" Value="26" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+  </Window.Styles>
+  <StackPanel Margin="28" Spacing="18">
+    <StackPanel Orientation="Horizontal" Spacing="14">
+      <Image Source="/Assets/SentryBox-256.png" Width="64" Height="64" />
+      <StackPanel Spacing="4" VerticalAlignment="Center" MaxWidth="460">
+        <TextBlock Classes="title" Text="Bienvenido a SentryBox" />
+        <TextBlock Classes="detail" FontSize="13"
+                   Text="Tus servidores en un solo lugar: terminal SSH, archivos, monitor y avisos, pantalla remota VNC y escritorio RDP." />
+      </StackPanel>
+    </StackPanel>
+    <TextBlock Classes="label" Text="Antes de empezar, conviene saber:" />
+    <StackPanel Spacing="14">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Left" Classes="icon item" Text="{x:Static app:Icons.Key}" />
+        <StackPanel Spacing="3">
+          <TextBlock Classes="label" Text="Administrador de credenciales de Windows" />
+          <TextBlock Classes="detail" Text="Las contraseñas SSH y VNC que guardes quedan ahí, cifradas con tu cuenta de Windows. Nunca se escriben en archivos ni salen de este equipo." />
+        </StackPanel>
+      </DockPanel>
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Left" Classes="icon item" Text="{x:Static app:Icons.VerifiedUser}" />
+        <StackPanel Spacing="3">
+          <TextBlock Classes="label" Text="Huella de cada servidor" />
+          <TextBlock Classes="detail" Text="La primera vez que te conectas a un servidor, SentryBox te muestra su huella para que confirmes que es el correcto, y la guarda en ~/.ssh/known_hosts (el mismo de ssh). Después no vuelve a preguntar salvo que cambie." />
+        </StackPanel>
+      </DockPanel>
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Left" Classes="icon item" Text="{x:Static app:Icons.Lock}" />
+        <StackPanel Spacing="3">
+          <TextBlock Classes="label" Text="Tus claves SSH" />
+          <TextBlock Classes="detail" Text="Usa las claves de ~/.ssh y tu ~/.ssh/config, el agente SSH de Windows o Pageant, y también claves .ppk de PuTTY. Importa tus servidores desde ~/.ssh/config, Tabby, una clave o una nota." />
+        </StackPanel>
+      </DockPanel>
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Left" Classes="icon item" Text="{x:Static app:Icons.Bolt}" />
+        <StackPanel Spacing="3">
+          <TextBlock Classes="label" Text="Avisos y bandeja del sistema" />
+          <TextBlock Classes="detail" Text="Marca «Vigilar» en un servidor y SentryBox te avisará con notificaciones de Windows si un disco se llena, la CPU o la RAM siguen altas o deja de responder. Mientras vigila, cerrar la ventana la deja en la bandeja." />
+        </StackPanel>
+      </DockPanel>
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Left" Classes="icon item" Text="{x:Static app:Icons.Tune}" />
+        <StackPanel Spacing="3">
+          <TextBlock Classes="label" Text="Componentes de Windows" />
+          <TextBlock Classes="detail" Text="La terminal usa Microsoft Edge WebView2 (ya viene con Windows 11) y toma la fuente y los colores de tu Windows Terminal. Los escritorios RDP se abren con Conexión a Escritorio remoto. SentryBox no instala nada." />
+        </StackPanel>
+      </DockPanel>
+    </StackPanel>
+    <TextBlock Classes="detail" Text="Atajos: Ctrl+K busca un servidor · Ctrl+Mayús+T abre una terminal local · Ctrl+, abre los ajustes." />
+    <DockPanel>
+      <Button DockPanel.Dock="Right" Classes="primary" Content="Empezar" IsDefault="True" Click="OnStart" />
+      <Button Classes="kofi" HorizontalAlignment="Left" Click="OnKofi" ToolTip.Tip="Abre ko-fi.com/tonyreel en el navegador">
+        <TextBlock Text="¿Te sirve SentryBox? Invítame un café en Ko-fi ↗" FontSize="12" />
+      </Button>
+    </DockPanel>
+  </StackPanel>
+</Window>

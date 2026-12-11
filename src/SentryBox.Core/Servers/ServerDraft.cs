@@ -138,6 +138,29 @@ public sealed class ServerDraft
             ssh is not null && Watch);
     }
 
+    /// <summary>
+    /// Lo que prueba «Probar conexión»: solo exige puertos válidos (no nombre ni contraseña). Sin usuario SSH se
+    /// prueba con el de Windows, como ssh.
+    /// </summary>
+    /// <exception cref="ServerFormException">Un puerto no es válido.</exception>
+    public (string Host, SshAccess? Ssh, int? VncPort, int? RdpPort, bool DefaultUser) TestTarget()
+    {
+        SshAccess? ssh = null;
+        var user = SshUser.Trim();
+        if (UseSsh)
+        {
+            SshAuth auth = AuthKind switch
+            {
+                SshAuthKind.Key => new SshAuth.Key(KeyPath.Trim()),
+                SshAuthKind.Agent => new SshAuth.Agent(),
+                _ => new SshAuth.Password(),
+            };
+            var jump = ProxyJump.Trim();
+            ssh = new SshAccess(Port(SshPort, "SSH"), user.Length == 0 ? Environment.UserName : user, auth, jump.Length == 0 ? null : jump);
+        }
+        return (Host, ssh, UseVnc ? Port(VncPort, "VNC") : null, UseRdp ? Port(RdpPort, "RDP") : null, UseSsh && user.Length == 0);
+    }
+
     private static int Port(string text, string label) =>
         int.TryParse(text.Trim(), out var p) && p is >= 1 and <= 65535
             ? p

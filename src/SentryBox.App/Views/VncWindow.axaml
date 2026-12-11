@@ -1,0 +1,11 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:SentryBox.App.ViewModels"
+        xmlns:views="using:SentryBox.App.Views"
+        x:Class="SentryBox.App.Views.VncWindow"
+        x:DataType="vm:VncTabViewModel"
+        Title="{Binding Title, StringFormat='{}{0} — Pantalla remota'}"
+        Width="1280" Height="800" MinWidth="480" MinHeight="320"
+        Icon="/Assets/SentryBox.ico" Background="{StaticResource Surface}">
+  <views:VncTabView x:Name="View" InOwnWindow="True" />
+</Window>
