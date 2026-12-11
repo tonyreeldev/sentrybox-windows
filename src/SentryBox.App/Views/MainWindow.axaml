@@ -17,6 +17,11 @@
     <Style Selector="Ellipse.dot.offline">
       <Setter Property="Fill" Value="{StaticResource Error}" />
     </Style>
+    <Style Selector="ListBoxItem">
+      <Setter Property="Padding" Value="10,7" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Margin" Value="0,1" />
+    </Style>
     <Style Selector="Border.badge">
       <Setter Property="CornerRadius" Value="4" />
       <Setter Property="Padding" Value="4,0" />
@@ -75,16 +80,20 @@
           </ComboBox>
         </StackPanel>
 
-        <TextBlock DockPanel.Dock="Bottom" Classes="muted" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"
-                   Text="{Binding SecretsNotice}" IsVisible="{Binding SecretsNotice, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource OutlineVariant}" BorderThickness="0,1,0,0"
+                Margin="0,10,0,0" Padding="0,10,0,0"
+                IsVisible="{Binding SecretsNotice, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap" Text="{Binding SecretsNotice}" />
+        </Border>
 
         <Panel Margin="0,10,0,0">
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding EmptyMessage}"
                      IsVisible="{Binding EmptyMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          <ListBox ItemsSource="{Binding Entries}" SelectedItem="{Binding SelectedEntry}" Background="Transparent">
+          <ListBox ItemsSource="{Binding Entries}" SelectedItem="{Binding SelectedEntry}" Background="Transparent"
+                   Padding="0,0,14,0">
             <ListBox.DataTemplates>
               <DataTemplate DataType="vm:GroupHeaderViewModel">
-                <DockPanel Margin="0,8,0,2" IsHitTestVisible="False">
+                <DockPanel Margin="0,10,0,0" IsHitTestVisible="False">
                   <TextBlock DockPanel.Dock="Right" Classes="section" Text="{Binding Detail}" />
                   <TextBlock Classes="section" Text="{Binding Title}" />
                 </DockPanel>
