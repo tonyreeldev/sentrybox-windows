@@ -118,7 +118,10 @@ public sealed class MonitorCenter(IMonitorReader reader, TimeSpan? liveInterval 
             var interval = isLive || isPeek ? _live : _watch;
             if (_lastAttempt.TryGetValue(id, out var last) && now - last < interval - TimeSpan.FromMilliseconds(50)) continue;
             _lastAttempt[id] = now;
-            var task = Poll(server, watch: !isLive, peek: isPeek && !isLive, now);
+            // En segundo plano: conectar, leer y analizar no debe pasar por el hilo de la interfaz (lo trababa).
+            var watch = !isLive;
+            var peek = isPeek && !isLive;
+            var task = Task.Run(() => Poll(server, watch, peek, now));
             _running[id] = task;
             task.ContinueWith(_ => _running.TryRemove(id, out Task? _), TaskScheduler.Default);
         }
@@ -127,7 +130,6 @@ public sealed class MonitorCenter(IMonitorReader reader, TimeSpan? liveInterval 
     /// <param name="peek">Monitor sin terminal: si no se puede conectar, se apaga solo (no reintenta cada 5 s).</param>
     private async Task Poll(Server server, bool watch, bool peek, DateTimeOffset now)
     {
-        await Task.Yield();
         var id = server.Id;
         try
         {

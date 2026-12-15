@@ -156,19 +156,29 @@ public static class WindowsMonitor
 public sealed class MonitorHistory
 {
     public const int Capacity = 120;
-    private readonly List<MonitorSample> _samples = [];
+    // Las lecturas llegan en segundo plano y la interfaz las lee a la vez: se cambia la copia entera (nunca se modifica).
+    private MonitorSample[] _samples = [];
+    private readonly Lock _gate = new();
 
-    public IReadOnlyList<MonitorSample> Samples => _samples;
-    public MonitorSample? Latest => _samples.Count > 0 ? _samples[^1] : null;
+    public IReadOnlyList<MonitorSample> Samples => Volatile.Read(ref _samples);
+    public MonitorSample? Latest => Volatile.Read(ref _samples) is { Length: > 0 } a ? a[^1] : null;
 
     public void Append(MonitorSample s)
     {
-        _samples.Add(s);
-        if (_samples.Count > Capacity) _samples.RemoveRange(0, _samples.Count - Capacity);
+        lock (_gate)
+        {
+            var current = _samples;
+            var skip = Math.Max(0, current.Length + 1 - Capacity);
+            Volatile.Write(ref _samples, [.. current.Skip(skip), s]);
+        }
     }
 
     /// <summary>Las n más recientes, de la más antigua a la más nueva.</summary>
-    public IReadOnlyList<MonitorSample> Recent(int n) => _samples.Skip(Math.Max(0, _samples.Count - n)).ToList();
+    public IReadOnlyList<MonitorSample> Recent(int n)
+    {
+        var a = Volatile.Read(ref _samples);
+        return a[Math.Max(0, a.Length - n)..];
+    }
 }
 
 public enum MetricLevel { Normal, Warning, Critical }

@@ -24,7 +24,7 @@ public static class PortProbe
         using var socket = new Socket(SocketType.Stream, ProtocolType.Tcp);
         try
         {
-            await socket.ConnectAsync(host, port, cts.Token);
+            await socket.ConnectAsync(host, port, cts.Token).ConfigureAwait(false);
             return ProbeResult.Open;
         }
         catch (OperationCanceledException) { return ProbeResult.Timeout; }

@@ -44,18 +44,24 @@ public static class HealthCheck
 {
     public delegate Task<bool> Probe(string host, int port);
 
-    private static readonly Probe RealProbe = async (h, p) => (await PortProbe.Probe(h, p)) == ProbeResult.Open;
+    private static readonly Probe RealProbe = async (h, p) => (await PortProbe.Probe(h, p).ConfigureAwait(false)) == ProbeResult.Open;
 
     /// <summary>Prueba el puerto principal (mide la latencia) y, si es otro, también el de SSH.</summary>
-    public static async Task<ServerHealth> Check(Server server, Probe? probe = null)
+    /// <remarks>
+    /// Corre fuera del hilo de la interfaz: si no, el cronómetro sumaría lo que la interfaz tarde en atender la respuesta
+    /// y todos los servidores saldrían con la misma latencia alta cuando la ventana está ocupada.
+    /// </remarks>
+    public static Task<ServerHealth> Check(Server server, Probe? probe = null) => Task.Run(() => CheckCore(server, probe));
+
+    private static async Task<ServerHealth> CheckCore(Server server, Probe? probe)
     {
         probe ??= RealProbe;
         var primary = server.PrimaryPort ?? 22;
         var sw = Stopwatch.StartNew();
-        var reachable = await probe(server.Host, primary);
+        var reachable = await probe(server.Host, primary).ConfigureAwait(false);
         int? latency = reachable ? (int)sw.ElapsedMilliseconds : null;
         var sshPort = server.Ssh?.Port ?? 22;
-        var sshOpen = sshPort == primary ? reachable : await probe(server.Host, sshPort);
+        var sshOpen = sshPort == primary ? reachable : await probe(server.Host, sshPort).ConfigureAwait(false);
         return new ServerHealth(reachable, sshOpen, latency);
     }
 }

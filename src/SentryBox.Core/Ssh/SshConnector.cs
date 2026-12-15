@@ -132,9 +132,12 @@ public sealed class SshConnector(
     /// Pide la clave del servidor y la compara con known_hosts, sin autenticarse (se corta tras recibirla).
     /// null = no se pudo contactar (o va por un bastión).
     /// </summary>
-    public async Task<HostKeyStatus?> ProbeHostKey(Server server, CancellationToken ct = default)
+    public Task<HostKeyStatus?> ProbeHostKey(Server server, CancellationToken ct = default) =>
+        CanProbeHostKey(server) ? Task.Run(() => ProbeHostKeyCore(server, ct), ct) : Task.FromResult<HostKeyStatus?>(null);
+
+    /// <remarks>En segundo plano: el intercambio de claves no debe pasar por el hilo de la interfaz.</remarks>
+    private async Task<HostKeyStatus?> ProbeHostKeyCore(Server server, CancellationToken ct)
     {
-        if (!CanProbeHostKey(server)) return null;
         var access = server.Ssh!;
         var host = Server.NormalizeHost(server.Host);
         var info = new ConnectionInfo(host, access.Port, access.User, new NoneAuthenticationMethod(access.User))
@@ -149,7 +152,7 @@ public sealed class SshConnector(
             status = HostKey.FromBlob(e.HostKey) is { } key ? knownHosts.Check(host, access.Port, key) : null;
             e.CanTrust = false; // solo interesa la clave: no se sigue
         };
-        try { await client.ConnectAsync(ct); }
+        try { await client.ConnectAsync(ct).ConfigureAwait(false); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception) { /* esperado: se cortó a propósito, o no responde */ }
         return status;
