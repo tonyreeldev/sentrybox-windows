@@ -253,3 +253,21 @@ public class ReorderTests
         Assert.Equal(0, changes);
     }
 }
+
+public class SidebarDotTests
+{
+    [Fact]
+    public void RespondingServerKeepsGreenDotWithSlowLatency()
+    {
+        var server = new SentryBox.Core.Server(Guid.NewGuid(), "web-ejemplo", "", "192.0.2.10", SentryBox.Core.ServerOS.Linux, null, null, null, false);
+        var slow = SentryBox.Core.ServerStatus.Online(150);
+        var badge = SentryBox.Core.Monitor.SidebarBadge.Of(slow, SentryBox.Core.Monitor.Fleet.Issues(null, 150), false);
+        var item = new SentryBox.App.ViewModels.ServerItemViewModel(server, slow);
+        item.SetBadge(badge, false, online: true);
+        Assert.True(item.BadgeDanger); // la cifra sigue en rojo
+        Assert.Equal("#ff22c55e", item.DotBrush.ToString()!.ToLowerInvariant());
+        var off = SentryBox.Core.ServerStatus.Offline;
+        item.SetBadge(SentryBox.Core.Monitor.SidebarBadge.Of(off, [], false), false, online: false);
+        Assert.NotEqual("#ff22c55e", item.DotBrush.ToString()!.ToLowerInvariant());
+    }
+}

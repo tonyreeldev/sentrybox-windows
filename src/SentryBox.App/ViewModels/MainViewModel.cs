@@ -830,7 +830,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         var s = _catalog.Find(item.Server.Id) ?? item.Server;
         var failed = s.Ssh is not null && Monitor?.State(s.Id).Kind == Core.Monitor.MonitorStateKind.Error;
-        item.SetBadge(Core.Monitor.SidebarBadge.Of(StatusOf(s), IssuesOf(s), failed), IsManualPeek(s.Id));
+        item.SetBadge(Core.Monitor.SidebarBadge.Of(StatusOf(s), IssuesOf(s), failed), IsManualPeek(s.Id), StatusOf(s).IsOnline);
     }
 
     /// <summary>Cada segundo (con el monitor): las etiquetas siguen a las lecturas sin rehacer la lista.</summary>
@@ -962,13 +962,14 @@ public sealed partial class ServerItemViewModel(Server server, ServerStatus stat
     private static readonly Avalonia.Media.IBrush Gray = Avalonia.Media.Brush.Parse("#5A6175");
     private static readonly Avalonia.Media.IBrush Green = Avalonia.Media.Brush.Parse("#22C55E");
 
-    public void SetBadge(Core.Monitor.SidebarBadge badge, bool manualPeek)
+    /// <param name="online">Responde: punto verde aunque la etiqueta avise (latencia alta, disco lleno…).</param>
+    public void SetBadge(Core.Monitor.SidebarBadge badge, bool manualPeek, bool online = false)
     {
         Badge = badge.Text;
         BadgeDanger = badge.Tone == Core.Monitor.BadgeTone.Danger;
         BadgeWarning = badge.Tone == Core.Monitor.BadgeTone.Warning;
         BadgeMuted = badge.Tone == Core.Monitor.BadgeTone.Muted;
-        DotBrush = badge.Tone switch
+        DotBrush = online ? Green : badge.Tone switch
         {
             Core.Monitor.BadgeTone.Danger => MonitorColors.Critical,
             Core.Monitor.BadgeTone.Warning => MonitorColors.Warning,

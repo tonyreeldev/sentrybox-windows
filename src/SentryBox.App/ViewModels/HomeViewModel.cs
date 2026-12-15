@@ -81,7 +81,8 @@ public sealed partial class FleetCardViewModel(Server server, ServerMonitorViewM
     public void Update(Server server, int? latency, IReadOnlyList<FleetIssue> issues, MonitorSample? sample)
     {
         Server = server;
-        Dot = LevelBrushes.Of(Fleet.Level(issues));
+        // En «En línea» todos responden: punto verde; los avisos los dicen las cifras de colores.
+        Dot = MonitorColors.Uptime;
         Line = server.Os == ServerOS.Windows ? "Windows" : "Linux";
         HasLatency = latency is not null;
         LatencyText = latency is { } ms ? $"{ms} ms" : "";
