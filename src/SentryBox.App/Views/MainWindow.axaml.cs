@@ -25,6 +25,11 @@ public partial class MainWindow : Window, IImmersiveHost
                 e.Handled = true;
             }
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        // Inicio solo vigila mientras se ve: oculta en la bandeja o minimizada no cuenta.
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty || e.Property == WindowStateProperty) UpdateVisible();
+        };
         Opened += (_, _) =>
         {
             var prompts = new DialogPrompts(this);
@@ -105,6 +110,11 @@ public partial class MainWindow : Window, IImmersiveHost
 
     private MainViewModel Vm => (MainViewModel)DataContext!;
 
+    private void UpdateVisible()
+    {
+        if (DataContext is MainViewModel vm) vm.WindowVisible = IsVisible && WindowState != WindowState.Minimized;
+    }
+
     private void OnNewLinux(object? sender, RoutedEventArgs e) => _ = ShowForm(Vm.CreateForm(NewServerKind.LinuxSsh));
     private void OnNewVnc(object? sender, RoutedEventArgs e) => _ = ShowForm(Vm.CreateForm(NewServerKind.WindowsVnc));
     private void OnNewRdp(object? sender, RoutedEventArgs e) => _ = ShowForm(Vm.CreateForm(NewServerKind.WindowsRdp));
@@ -149,12 +159,13 @@ public partial class MainWindow : Window, IImmersiveHost
     private void OnSettings(object? sender, RoutedEventArgs e) => ShowSettings();
 
     private void OnHomePressed(object? sender, Avalonia.Input.PointerPressedEventArgs e) => Vm.GoHome();
-    private void OnHomeSwitcher(object? sender, RoutedEventArgs e) => ShowSwitcher();
+    public void NewTerminal() => Vm.NewLocalTerminal();
+    public void Import() => OnImport(null, new RoutedEventArgs());
+    public void NewServer(NewServerKind kind) => _ = ShowForm(Vm.CreateForm(kind));
 
-    private void OnHomeServer(object? sender, RoutedEventArgs e)
-    {
-        if ((sender as Control)?.DataContext is ServerItemViewModel item) Vm.GoToServer(item.Server, connect: false);
-    }
+    /// <summary>Píldora «SentryBox X lista»: reinicia e instala la versión descargada.</summary>
+    public void RestartToUpdate() => RestartToUpdateRequested?.Invoke();
+    public event Action? RestartToUpdateRequested;
 
     private SettingsWindow? _settings;
 

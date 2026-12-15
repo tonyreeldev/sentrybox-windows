@@ -301,12 +301,16 @@ public sealed class HomeAndSettingsTests : IDisposable
         var vm = Make(Up, Down);
         await vm.RefreshHealthAsync();
         var home = vm.Home;
-        Assert.Equal((2, 1, 1, 1), (home.Total, home.Online, home.Offline, home.WatchedCount));
-        Assert.Equal("caido", home.Attention.Single().Title);
-        Assert.False(home.AllGood);
-        Assert.Equal(["app"], home.Watched.Select(w => w.Name));
+        Assert.Equal((2, 1, 1, 0), (home.Total, home.Online, home.Offline, home.Critical));
+        Assert.Equal("50 % operativo", home.OperationalText);
+        Assert.Equal(1, home.AlertCount);
+        Assert.Equal("1 sin respuesta", home.AttentionBadge);
+        var off = home.OfflineCards.Single();
+        Assert.Equal("caido", off.Name);
+        Assert.EndsWith("Sin señal desde que abriste la app", off.Line);
+        Assert.Equal(["app"], home.Fleet.Select(w => w.Name));
 
-        home.Attention[0].OpenCommand.Execute(null);
+        off.ShowCommand.Execute(null);
         Assert.Equal("caido", vm.Selected!.Name);
         vm.GoHome();
         Assert.Null(vm.Selected);
@@ -323,14 +327,12 @@ public sealed class HomeAndSettingsTests : IDisposable
     }
 
     [Fact]
-    public void EmptyHomeAndGreeting()
+    public void EmptyHome()
     {
         var vm = Make();
         Assert.False(vm.Home.HasServers);
-        Assert.False(vm.Home.AllGood);
-        Assert.Equal("Buenos días", HomeViewModel.GreetingFor(new DateTime(2026, 12, 11, 9, 0, 0)));
-        Assert.Equal("Buenas tardes", HomeViewModel.GreetingFor(new DateTime(2026, 12, 11, 15, 0, 0)));
-        Assert.Equal("Buenas noches", HomeViewModel.GreetingFor(new DateTime(2026, 12, 11, 22, 0, 0)));
+        Assert.False(vm.Home.HasAttention);
+        Assert.False(vm.Home.HasFleetSection);
     }
 
     [Fact]

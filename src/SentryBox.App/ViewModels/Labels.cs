@@ -20,6 +20,16 @@ public static class Labels
     public static readonly IValueConverter ActiveForeground =
         new FuncValueConverter<bool, Avalonia.Media.IBrush>(on => on ? PrimaryBrush : MutedBrush);
 
+    private static readonly Avalonia.Media.IBrush ErrorBrush = Avalonia.Media.Brush.Parse("#F87171");
+    private static readonly Avalonia.Media.IBrush WarningBrush = Avalonia.Media.Brush.Parse("#F59E0B");
+    private static readonly Avalonia.Media.IBrush PlainBrush = Avalonia.Media.Brush.Parse("#F3F4F6");
+
+    // Cifras e íconos de Inicio: rojo/ámbar si hay algo, si no gris (íconos) o el color de texto (cifras).
+    public static readonly IValueConverter ErrorOrMuted = new FuncValueConverter<bool, Avalonia.Media.IBrush>(on => on ? ErrorBrush : MutedBrush);
+    public static readonly IValueConverter ErrorOrPlain = new FuncValueConverter<bool, Avalonia.Media.IBrush>(on => on ? ErrorBrush : PlainBrush);
+    public static readonly IValueConverter WarningOrMuted = new FuncValueConverter<bool, Avalonia.Media.IBrush>(on => on ? WarningBrush : MutedBrush);
+    public static readonly IValueConverter WarningOrPlain = new FuncValueConverter<bool, Avalonia.Media.IBrush>(on => on ? WarningBrush : PlainBrush);
+
     public static readonly IValueConverter Os =
         new FuncValueConverter<ServerOS, string>(o => o == ServerOS.Windows ? "Windows" : "Linux");
 

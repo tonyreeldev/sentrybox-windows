@@ -38,15 +38,18 @@ public sealed class QuickMonitorTests : IDisposable
         public Task<SecretAnswer?> AskSecret(SecretRequest request) => Task.FromResult<SecretAnswer?>(null);
     }
 
-    private MainViewModel Make(HostKeyStatus? probe, Prompts? prompts = null, params Server[] servers)
+    private MainViewModel Make(HostKeyStatus? probe, Prompts? prompts = null, params Server[] servers) =>
+        Make(_ => probe, _ => true, prompts, servers);
+
+    private MainViewModel Make(Func<Server, HostKeyStatus?> keys, Func<string, bool> up, Prompts? prompts, params Server[] servers)
     {
         var file = Path.Combine(_dir, "servers.json");
         new ServerStore(file).Save(servers.Length == 0 ? [Web] : servers);
         var catalog = new ServerCatalog(new ServerStore(file), _secrets);
         var connector = new SshConnector(new KnownHosts(Path.Combine(_dir, "known_hosts")), _secrets, () => catalog.Servers, () => []);
-        var vm = new MainViewModel(catalog, probe: (_, _) => Task.FromResult(true), pool: new SshSessionPool(connector), monitorReader: new Reader())
+        var vm = new MainViewModel(catalog, probe: (host, _) => Task.FromResult(up(host)), pool: new SshSessionPool(connector), monitorReader: new Reader())
         {
-            HostKeyProbe = _ => Task.FromResult(probe),
+            HostKeyProbe = s => Task.FromResult(keys(s)),
             HostKeyTrust = (_, _) => Trusted++,
             Prompts = prompts,
         };
@@ -112,5 +115,93 @@ public sealed class QuickMonitorTests : IDisposable
         await vm.ToggleQuickMonitor(rdp);
         Assert.False(vm.IsPeeking(rdp.Id));
         Assert.Null(vm.Notice);
+    }
+
+    // ═══ Monitor automático de Inicio ═══
+
+    private static readonly Server Api = new(Guid.NewGuid(), "api-02", "", "192.0.2.11", ServerOS.Linux,
+        Ssh: new SshAccess(22, "root", new SshAuth.Agent()));
+    private static readonly Server Nuevo = new(Guid.NewGuid(), "nuevo", "", "192.0.2.12", ServerOS.Linux,
+        Ssh: new SshAccess(22, "root", new SshAuth.Agent()));
+    private static readonly Server Caido = new(Guid.NewGuid(), "caido", "", "192.0.2.13", ServerOS.Linux,
+        Ssh: new SshAccess(22, "root", new SshAuth.Agent()));
+
+    private MainViewModel Fleet() => Make(
+        s => s.Id == Nuevo.Id ? new HostKeyStatus.Unknown(Key) : new HostKeyStatus.Known(),
+        host => host != Caido.Host, null, Web, Api, Nuevo, Caido, Bastioned);
+
+    [Fact]
+    public async Task HomeTurnsOnOnlyOnlineWithKnownKeyAndOffWhenLeaving()
+    {
+        var vm = Fleet();
+        await vm.RefreshHealthAsync();
+        vm.WindowVisible = true; // Inicio a la vista
+        await vm.StartHomeMonitor();
+        Assert.Equal(new[] { Web.Id, Api.Id }.Order(), vm.Monitor!.Peeking.Order());
+        Assert.Equal(new[] { Nuevo.Id, Bastioned.Id }.Order(), vm.HomeSkipped.Order());
+        Assert.False(vm.IsManualPeek(Web.Id)); // los de Inicio no llevan el icono verde
+        Assert.Equal("2 sin monitor: confirma su huella abriendo la terminal una vez.", vm.Home.SkippedText);
+
+        vm.NewLocalTerminal(); // sale de Inicio
+        Assert.Empty(vm.Monitor.Peeking);
+    }
+
+    [Fact]
+    public async Task ManualPeekSurvivesLeavingHome()
+    {
+        var vm = Fleet();
+        await vm.RefreshHealthAsync();
+        await vm.ToggleQuickMonitor(Web); // a mano, antes de ver Inicio
+        vm.WindowVisible = true;
+        await vm.StartHomeMonitor();
+        Assert.True(vm.IsManualPeek(Web.Id));
+        Assert.Contains(Api.Id, vm.HomePeeks);
+        vm.WindowVisible = false; // ventana a la bandeja
+        Assert.Equal([Web.Id], vm.Monitor!.Peeking);
+    }
+
+    [Fact]
+    public async Task PauseAndResume()
+    {
+        var vm = Fleet();
+        await vm.RefreshHealthAsync();
+        vm.WindowVisible = true;
+        await vm.StartHomeMonitor();
+        Assert.NotEmpty(vm.Monitor!.Peeking);
+        vm.ToggleHomeMonitorPause();
+        Assert.True(vm.HomeMonitorPaused);
+        Assert.Empty(vm.Monitor.Peeking);
+        Assert.Equal("Reanudar monitoreo", vm.Home.PauseLabel);
+        await vm.StartHomeMonitor(); // en pausa no enciende nada
+        Assert.Empty(vm.Monitor.Peeking);
+        vm.ToggleHomeMonitorPause();
+        await vm.StartHomeMonitor();
+        Assert.Equal(2, vm.Monitor.Peeking.Count);
+    }
+
+    [Fact]
+    public async Task TurningOffAHomePeekByHandRemovesItFromHome()
+    {
+        var vm = Fleet();
+        await vm.RefreshHealthAsync();
+        vm.WindowVisible = true;
+        await vm.StartHomeMonitor();
+        await vm.ToggleQuickMonitor(Api);
+        Assert.DoesNotContain(Api.Id, vm.HomePeeks);
+        Assert.False(vm.IsPeeking(Api.Id));
+    }
+
+    [Fact]
+    public async Task HomeCardsAndLastSeen()
+    {
+        var vm = Fleet();
+        await vm.RefreshHealthAsync();
+        vm.Home.Refresh();
+        Assert.Contains(Web.Id, vm.LastSeen.Keys);
+        Assert.DoesNotContain(Caido.Id, vm.LastSeen.Keys);
+        Assert.Equal("caido", vm.Home.OfflineCards.Single().Name);
+        Assert.Equal(["api-02", "interno", "nuevo", "web-01"], vm.Home.Fleet.Select(c => c.Name));
+        vm.Home.Filter = Core.Monitor.FleetFilter.Windows;
+        Assert.True(vm.Home.FleetEmpty);
     }
 }

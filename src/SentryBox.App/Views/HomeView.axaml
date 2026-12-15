@@ -1,0 +1,373 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SentryBox.App.ViewModels"
+             xmlns:mon="using:SentryBox.Core.Monitor"
+             xmlns:app="using:SentryBox.App"
+             xmlns:views="using:SentryBox.App.Views"
+             x:Class="SentryBox.App.Views.HomeView"
+             x:DataType="vm:HomeViewModel">
+  <!-- Inicio = panel de la flota (Mac 1.0.3: HomeView.swift). -->
+  <UserControl.Styles>
+    <Style Selector="Border.kpi">
+      <Setter Property="Background" Value="{StaticResource SurfaceContainer}" />
+      <Setter Property="BorderBrush" Value="{StaticResource OutlineVariant}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="16,14" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Border.kpi:pointerover">
+      <Setter Property="BorderBrush" Value="{StaticResource Outline}" />
+    </Style>
+    <Style Selector="Border.kpi.danger">
+      <Setter Property="Background" Value="{StaticResource ErrorContainer}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Error}" />
+    </Style>
+    <Style Selector="Border.kpi.warning">
+      <Setter Property="Background" Value="#3A2A0C" />
+      <Setter Property="BorderBrush" Value="{StaticResource Warning}" />
+    </Style>
+    <Style Selector="TextBlock.kpiValue">
+      <Setter Property="FontFamily" Value="{StaticResource HeadlineFont}" />
+      <Setter Property="FontSize" Value="34" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Border.fleetcard">
+      <Setter Property="Background" Value="{StaticResource SurfaceContainer}" />
+      <Setter Property="BorderBrush" Value="{StaticResource OutlineVariant}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="14,12" />
+      <Setter Property="Margin" Value="0,0,16,16" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Border.fleetcard:pointerover">
+      <Setter Property="BorderBrush" Value="{StaticResource Primary}" />
+    </Style>
+    <Style Selector="Button.peek">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="Border.fleetcard:pointerover Button.peek, Button.peek.on">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="Button.peek.on TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource TerminalSuccess}" />
+    </Style>
+    <Style Selector="Button.square">
+      <Setter Property="Padding" Value="6" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="CornerRadius" Value="8" />
+    </Style>
+    <Style Selector="ToggleButton.fchip">
+      <Setter Property="Padding" Value="10,4" />
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="CornerRadius" Value="14" />
+    </Style>
+    <Style Selector="Border.offcard">
+      <Setter Property="Background" Value="#CC451216" />
+      <Setter Property="BorderBrush" Value="#B3F87171" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="16" />
+      <Setter Property="Margin" Value="0,0,0,12" />
+    </Style>
+    <Style Selector="Border.chip">
+      <Setter Property="Background" Value="{StaticResource SurfaceContainer}" />
+      <Setter Property="BorderBrush" Value="{StaticResource OutlineVariant}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="12,9" />
+      <Setter Property="Margin" Value="0,0,12,12" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Border.chip:pointerover">
+      <Setter Property="BorderBrush" Value="{StaticResource Outline}" />
+    </Style>
+    <Style Selector="TextBlock.mval">
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+  </UserControl.Styles>
+
+  <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Spacing="24" Margin="0,0,8,0" MaxWidth="1440" HorizontalAlignment="Stretch">
+
+      <!-- Encabezado: Alertas n · Actualizado hace X · Ir a servidor · Nueva terminal -->
+      <DockPanel>
+        <Button DockPanel.Dock="Left" Classes="secondary" Command="{Binding GoToAttentionCommand}"
+                ToolTip.Tip="Servidores sin respuesta y críticos">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="icon" Text="{x:Static app:Icons.Notifications}" />
+            <TextBlock Classes="label" Text="Alertas" VerticalAlignment="Center" />
+            <Border Classes="pill" Background="{StaticResource ErrorContainer}" IsVisible="{Binding HasAlertCount}">
+              <TextBlock Classes="mono" Text="{Binding AlertCount}" Foreground="{StaticResource OnErrorContainer}" />
+            </Border>
+            <Border Classes="pill" IsVisible="{Binding !HasAlertCount}">
+              <TextBlock Classes="mono" Text="0" />
+            </Border>
+          </StackPanel>
+        </Button>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Classes="ghost" Command="{Binding RefreshAllCommand}" ToolTip.Tip="Volver a comprobar todos los servidores">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Classes="icon" FontSize="16" Text="{x:Static app:Icons.Refresh}" Foreground="{StaticResource OnSurfaceVariant}" />
+              <TextBlock Classes="muted" FontSize="12" Text="{Binding UpdatedText}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="primary" Click="OnUpdateNow" IsVisible="{Binding UpdateReady, Converter={x:Static ObjectConverters.IsNotNull}}"
+                  Background="{StaticResource Success}" ToolTip.Tip="Reiniciar SentryBox e instalar la versión nueva">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Classes="icon" Text="{x:Static app:Icons.Update}" />
+              <TextBlock Text="{Binding UpdateReady}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="secondary" Click="OnSwitcher" ToolTip.Tip="Buscar un servidor y saltar a él">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Classes="icon" Text="{x:Static app:Icons.Search}" />
+              <TextBlock Text="Ir a servidor" VerticalAlignment="Center" />
+              <Border Classes="pill" Background="{StaticResource SurfaceHigh}"><TextBlock Text="Ctrl+K" /></Border>
+            </StackPanel>
+          </Button>
+          <Button Classes="primary" Click="OnNewTerminal" ToolTip.Tip="Nueva terminal local (Ctrl+Mayús+T)">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Classes="icon" Text="{x:Static app:Icons.Terminal}" />
+              <TextBlock Text="Nueva terminal" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+        <Panel />
+      </DockPanel>
+
+      <!-- Primer uso: sin servidores -->
+      <Border Classes="card" Padding="26,22" IsVisible="{Binding !HasServers}">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="icon" FontSize="40" Text="{x:Static app:Icons.Dns}" Foreground="{StaticResource Primary}" />
+          <TextBlock Classes="headline" Text="Agrega tu primer servidor" />
+          <TextBlock Classes="muted" TextWrapping="Wrap"
+                     Text="Trae los que ya usas desde ~/.ssh/config, Tabby, una clave o una nota, o créalo a mano: Linux por SSH, Windows por VNC o por Escritorio remoto." />
+          <WrapPanel>
+            <Button Classes="primary" Margin="0,0,8,8" Click="OnImport">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Classes="icon" Text="{x:Static app:Icons.UploadFile}" />
+                <TextBlock Text="Importar servidores SSH" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Classes="secondary" Margin="0,0,8,8" Content="Linux (SSH)" Click="OnNewLinux" />
+            <Button Classes="secondary" Margin="0,0,8,8" Content="Windows (VNC)" Click="OnNewVnc" />
+            <Button Classes="secondary" Margin="0,0,8,8" Content="Windows (RDP)" Click="OnNewRdp" />
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- Cuatro cifras pulsables -->
+      <Grid ColumnDefinitions="*,16,*,16,*,16,*" IsVisible="{Binding HasServers}">
+        <Border Grid.Column="0" Classes="kpi" PointerPressed="OnKpiAll">
+          <Grid RowDefinitions="Auto,Auto,Auto">
+            <TextBlock Classes="section" Text="SERVIDORES" />
+            <TextBlock Classes="icon" FontSize="18" Text="{x:Static app:Icons.Dns}" HorizontalAlignment="Right" Foreground="{StaticResource OnSurfaceVariant}" />
+            <TextBlock Grid.Row="1" Classes="kpiValue" Text="{Binding Total}" />
+            <TextBlock Grid.Row="2" Classes="muted" FontSize="12" Text="{Binding TotalDetail}" HorizontalAlignment="Right" />
+          </Grid>
+        </Border>
+        <Border Grid.Column="2" Classes="kpi" PointerPressed="OnKpiAll">
+          <Grid RowDefinitions="Auto,Auto,Auto">
+            <TextBlock Classes="section" Text="EN LÍNEA" />
+            <TextBlock Classes="icon" FontSize="18" Text="{x:Static app:Icons.CheckCircle}" HorizontalAlignment="Right" Foreground="{StaticResource Success}" />
+            <TextBlock Grid.Row="1" Classes="kpiValue" Text="{Binding Online}" Foreground="{StaticResource Success}" />
+            <TextBlock Grid.Row="2" Classes="muted" FontSize="12" Text="{Binding OperationalText}" HorizontalAlignment="Right" />
+          </Grid>
+        </Border>
+        <Border Grid.Column="4" Classes="kpi" Classes.danger="{Binding HasOffline}" PointerPressed="OnKpiAttention">
+          <Grid RowDefinitions="Auto,Auto,Auto">
+            <TextBlock Classes="section" Text="SIN RESPUESTA" />
+            <TextBlock Classes="icon" FontSize="18" Text="{x:Static app:Icons.Error}" HorizontalAlignment="Right"
+                       Foreground="{Binding HasOffline, Converter={x:Static vm:Labels.ErrorOrMuted}}" />
+            <TextBlock Grid.Row="1" Classes="kpiValue" Text="{Binding Offline}"
+                       Foreground="{Binding HasOffline, Converter={x:Static vm:Labels.ErrorOrPlain}}" />
+            <TextBlock Grid.Row="2" Classes="muted" FontSize="12" Text="{Binding OfflineDetail}" HorizontalAlignment="Right" />
+          </Grid>
+        </Border>
+        <Border Grid.Column="6" Classes="kpi" Classes.warning="{Binding HasCritical}" PointerPressed="OnKpiAttention">
+          <Grid RowDefinitions="Auto,Auto,Auto">
+            <TextBlock Classes="section" Text="CRÍTICOS" />
+            <TextBlock Classes="icon" FontSize="18" Text="{x:Static app:Icons.Warning}" HorizontalAlignment="Right"
+                       Foreground="{Binding HasCritical, Converter={x:Static vm:Labels.WarningOrMuted}}" />
+            <TextBlock Grid.Row="1" Classes="kpiValue" Text="{Binding Critical}"
+                       Foreground="{Binding HasCritical, Converter={x:Static vm:Labels.WarningOrPlain}}" />
+            <TextBlock Grid.Row="2" Classes="muted" FontSize="12" Text="{Binding CriticalDetail}" HorizontalAlignment="Right" />
+          </Grid>
+        </Border>
+      </Grid>
+
+      <!-- Avisos activos de los vigilados -->
+      <StackPanel Spacing="8" IsVisible="{Binding HasAlerts}">
+        <TextBlock Classes="section" Text="AVISOS ACTIVOS" />
+        <ItemsControl ItemsSource="{Binding Alerts}" ItemTemplate="{StaticResource HomeRowTemplate}" />
+      </StackPanel>
+
+      <!-- Necesitan atención -->
+      <StackPanel x:Name="Attention" Spacing="12" IsVisible="{Binding HasAttention}">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock Classes="section" Text="NECESITAN ATENCIÓN" VerticalAlignment="Center" />
+          <Border Classes="pill" Background="{StaticResource ErrorContainer}">
+            <TextBlock Text="{Binding AttentionBadge}" Foreground="{StaticResource OnErrorContainer}" />
+          </Border>
+        </StackPanel>
+        <ItemsControl ItemsSource="{Binding OfflineCards}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:OfflineCardViewModel">
+              <Border Classes="offcard">
+                <DockPanel>
+                  <Border DockPanel.Dock="Left" Width="36" Height="36" CornerRadius="8" Background="{StaticResource SurfaceDim}"
+                          Margin="0,0,12,0" VerticalAlignment="Center">
+                    <TextBlock Classes="icon" FontSize="18" Text="{x:Static app:Icons.CloudOff}" Foreground="{StaticResource Error}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  </Border>
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Button Classes="secondary" Command="{Binding RetryCommand}" IsEnabled="{Binding !Retrying}">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Classes="icon" FontSize="16" Text="{x:Static app:Icons.Refresh}" />
+                        <TextBlock Text="{Binding RetryLabel}" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="secondary" Command="{Binding ShowCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Classes="icon" FontSize="16" Text="{x:Static app:Icons.ArrowForward}" />
+                        <TextBlock Text="Ver servidor" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
+                  <StackPanel Spacing="4" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Classes="label" FontSize="15" Text="{Binding Name}" />
+                      <Border Classes="pill" Background="{StaticResource Error}">
+                        <TextBlock Text="Sin respuesta" Foreground="{StaticResource OnPrimary}" />
+                      </Border>
+                    </StackPanel>
+                    <TextBlock Classes="mono" FontSize="12" Text="{Binding Line}" Foreground="{StaticResource OnErrorContainer}"
+                               TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </DockPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ItemsControl ItemsSource="{Binding CriticalChips}" IsVisible="{Binding HasCriticalChips}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:IssueChipViewModel">
+              <Border Classes="chip" MinWidth="260" PointerPressed="OnChipPressed">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Ellipse Width="8" Height="8" Fill="{Binding Dot}" VerticalAlignment="Center" />
+                  <TextBlock Classes="label" Text="{Binding Name}" VerticalAlignment="Center" />
+                  <Border Classes="pill" Background="{StaticResource SurfaceHigh}">
+                    <TextBlock Classes="mono" Text="{Binding Issues}" Foreground="{Binding Dot}" />
+                  </Border>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+
+      <!-- En línea: servidores SSH que responden, con su monitor -->
+      <StackPanel Spacing="16" IsVisible="{Binding HasFleetSection}">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Classes="secondary" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).ToggleHomeMonitorPauseCommand}"
+                  ToolTip.Tip="{Binding PauseTip}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Classes="icon" FontSize="16" Text="{Binding PauseIcon}" />
+              <TextBlock Text="{Binding PauseLabel}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="section" Text="EN LÍNEA" VerticalAlignment="Center" Margin="0,0,4,0" />
+            <ToggleButton Classes="fchip" Content="{Binding AllChip}" IsChecked="{Binding FilterAll, Mode=OneWay}"
+                          Command="{Binding SetFilterCommand}" CommandParameter="{x:Static mon:FleetFilter.All}" />
+            <ToggleButton Classes="fchip" Content="{Binding AlertsChip}" IsChecked="{Binding FilterAlerts, Mode=OneWay}"
+                          Command="{Binding SetFilterCommand}" CommandParameter="{x:Static mon:FleetFilter.Alerts}" />
+            <ToggleButton Classes="fchip" Content="Windows" IsChecked="{Binding FilterWindows, Mode=OneWay}"
+                          Command="{Binding SetFilterCommand}" CommandParameter="{x:Static mon:FleetFilter.Windows}" />
+            <ToggleButton Classes="fchip" Content="Linux" IsChecked="{Binding FilterLinux, Mode=OneWay}"
+                          Command="{Binding SetFilterCommand}" CommandParameter="{x:Static mon:FleetFilter.Linux}" />
+          </StackPanel>
+        </DockPanel>
+        <TextBlock FontSize="12.5" Foreground="{StaticResource Warning}" Text="{Binding SkippedText}" TextWrapping="Wrap"
+                   IsVisible="{Binding SkippedText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Classes="muted" Text="Ningún servidor en línea con este filtro." IsVisible="{Binding FleetEmpty}" />
+        <ItemsControl x:Name="FleetList" ItemsSource="{Binding Fleet}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel ItemWidth="{Binding $parent[views:HomeView].CardWidth}" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:FleetCardViewModel">
+              <Border Classes="fleetcard" Tapped="OnCardTapped" DoubleTapped="OnCardDoubleTapped">
+                <StackPanel Spacing="10">
+                  <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+                      <Button Classes="secondary square" Command="{Binding FilesCommand}" ToolTip.Tip="Archivos (SFTP)">
+                        <TextBlock Classes="icon" FontSize="16" Text="{x:Static app:Icons.FolderOpen}" />
+                      </Button>
+                      <Button Classes="secondary square" Command="{Binding TerminalCommand}" ToolTip.Tip="Terminal">
+                        <TextBlock Classes="icon" FontSize="16" Text="{x:Static app:Icons.Terminal}" />
+                      </Button>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <Ellipse Width="9" Height="9" Fill="{Binding Dot}" VerticalAlignment="Center" />
+                      <TextBlock Classes="label" FontSize="15" Text="{Binding Name}" VerticalAlignment="Center"
+                                 TextTrimming="CharacterEllipsis" MaxWidth="150" />
+                      <Button Classes="ghost peek" Classes.on="{Binding Monitor.ManualPeek, FallbackValue=False}" Padding="3,1"
+                              Command="{Binding ToggleMonitorCommand}" ToolTip.Tip="{Binding Monitor.PeekTip, FallbackValue=''}">
+                        <TextBlock Classes="icon" FontSize="16" Text="{x:Static app:Icons.Airwave}" />
+                      </Button>
+                    </StackPanel>
+                  </DockPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Classes="muted" FontSize="12" Text="{Binding Line}" />
+                    <TextBlock Classes="muted" FontSize="12" Text="·" IsVisible="{Binding HasLatency}" />
+                    <TextBlock Classes="mono" FontSize="12" Text="{Binding LatencyText}" IsVisible="{Binding HasLatency}"
+                               Foreground="{Binding LatencySlow, Converter={x:Static vm:Labels.WarningOrMuted}}" />
+                    <TextBlock Classes="muted" FontSize="12" Text="·" IsVisible="{Binding HasUptime}" />
+                    <TextBlock Classes="muted" FontSize="12" Text="{Binding UptimeText}" IsVisible="{Binding HasUptime}" />
+                  </StackPanel>
+                  <Border BorderBrush="{StaticResource OutlineVariant}" BorderThickness="0,1,0,0" />
+                  <Grid ColumnDefinitions="*,Auto,16,Auto,Auto,16,Auto,Auto" DataContext="{Binding Monitor}" x:DataType="vm:ServerMonitorViewModel"
+                        ToolTip.Tip="{Binding Tooltip}">
+                    <views:MonitorChart Grid.Column="0" Height="30" Values="{Binding CpuRecent}" Stroke="{Binding CpuBrush}" Margin="0,0,8,0" />
+                    <TextBlock Grid.Column="1" Classes="mval">
+                      <Run Text="CPU " Foreground="{StaticResource OnSurfaceVariant}" /><Run Text="{Binding CpuText}" Foreground="{Binding CpuBrush}" />
+                    </TextBlock>
+                    <views:MetricBar Grid.Column="3" Width="10" Height="30" Percent="{Binding RamPercent}" Fill="{Binding RamBrush}" Margin="0,0,8,0" />
+                    <TextBlock Grid.Column="4" Classes="mval">
+                      <Run Text="RAM " Foreground="{StaticResource OnSurfaceVariant}" /><Run Text="{Binding RamText}" Foreground="{Binding RamBrush}" />
+                    </TextBlock>
+                    <views:MetricRing Grid.Column="6" Width="30" Height="30" Thickness="4" Percent="{Binding DiskPercent}" Stroke="{Binding DiskBrush}"
+                                      Margin="0,0,8,0" ToolTip.Tip="{Binding DiskTip}" />
+                    <TextBlock Grid.Column="7" Classes="mval" ToolTip.Tip="{Binding DiskTip}">
+                      <Run Text="DISCO " Foreground="{StaticResource OnSurfaceVariant}" /><Run Text="{Binding DiskText}" Foreground="{Binding DiskBrush}" />
+                    </TextBlock>
+                  </Grid>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+
+      <!-- Sesiones abiertas -->
+      <StackPanel Spacing="8" IsVisible="{Binding HasSessions}">
+        <TextBlock Classes="section" Text="SESIONES ABIERTAS" />
+        <ItemsControl ItemsSource="{Binding Sessions}" ItemTemplate="{StaticResource HomeRowTemplate}" />
+      </StackPanel>
+
+      <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding HasServers}"
+                 Text="Un clic en una tarjeta muestra el servidor; doble clic abre su conexión (SSH, VNC o RDP). El botón «Inicio» de la barra superior siempre vuelve aquí." />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

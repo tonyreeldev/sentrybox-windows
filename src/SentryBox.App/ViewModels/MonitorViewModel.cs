@@ -55,6 +55,9 @@ public sealed partial class ServerMonitorViewModel(Guid id) : ObservableObject
     [ObservableProperty] public partial IBrush RamBrush { get; private set; } = MonitorColors.Stale;
     [ObservableProperty] public partial IBrush DiskBrush { get; private set; } = MonitorColors.Stale;
     [ObservableProperty] public partial string UptimeText { get; private set; } = "—";
+    [ObservableProperty] public partial double? RamPercent { get; private set; }
+    [ObservableProperty] public partial double? DiskPercent { get; private set; }
+    [ObservableProperty] public partial string DiskTip { get; private set; } = "";
     [ObservableProperty] public partial IBrush UptimeBrush { get; private set; } = MonitorColors.Stale;
     [ObservableProperty] public partial IReadOnlyList<double> CpuRecent { get; private set; } = [];
     [ObservableProperty] public partial IReadOnlyList<double> CpuSeries { get; private set; } = [];
@@ -131,6 +134,9 @@ public sealed partial class ServerMonitorViewModel(Guid id) : ObservableObject
         CpuText = Pct(latest.CpuPercent);
         RamText = Pct(latest.MemPercent);
         DiskText = disk is null ? "—" : Pct(disk.Percent);
+        RamPercent = latest.MemPercent;
+        DiskPercent = disk?.Percent;
+        DiskTip = disk is null ? "Sin discos" : $"Disco más lleno: {disk.Name} ({MonitorFormat.Bytes(disk.Free)} libres)";
         CpuBrush = MonitorColors.Of(MetricKind.Cpu, latest.CpuPercent, stale);
         RamBrush = MonitorColors.Of(MetricKind.Ram, latest.MemPercent, stale);
         DiskBrush = MonitorColors.Of(MetricKind.Disk, disk?.Percent, stale);

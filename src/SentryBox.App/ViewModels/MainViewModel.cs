@@ -104,6 +104,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         foreach (var t in Tabs) t.IsSelected = t == value;
         OnPropertyChanged(nameof(CanOpenFiles));
+        UpdateHomeVisibility();
     }
 
     public IReadOnlyList<FilterChipViewModel> Chips { get; }
@@ -159,6 +160,7 @@ public sealed partial class MainViewModel : ObservableObject
     public void Start()
     {
         Load();
+        UpdateHomeVisibility();
         _ = RefreshHealthAsync();
         var timer = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
         timer.Tick += async (_, _) => await RefreshHealthAsync();
@@ -176,11 +178,15 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Modo demostración: servidores que se muestran como con terminal abierta (monitor cada 5 s).</summary>
     public IReadOnlySet<Guid> DemoLive { get; set; } = new HashSet<Guid>();
 
+    private int _homeTicks;
+
     private void MonitorTick()
     {
         if (Monitor is null) return;
         var live = LiveSshServers();
         Monitor.Tick(_catalog.Servers, live, DateTimeOffset.Now);
+        // Inicio a la vista: cifras, orden y «hace X s» cada 5 s.
+        if (_homeVisible && ++_homeTicks % 5 == 0) RefreshHome();
         Alerts?.Prune(WatchedServers.Select(s => s.Id).ToHashSet());
         var now = DateTimeOffset.Now;
         foreach (var (id, vm) in _monitors)
@@ -296,9 +302,105 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Encendido a mano con 〰 (no por Inicio): lleva el icono verde en la lista.</summary>
     public bool IsManualPeek(Guid id) => IsPeeking(id) && !_homePeeks.Contains(id);
 
-    // Inicio (punto 2): lo que encendió solo, huellas comprobadas en la sesión, y los que no pudo vigilar.
+    // ═══ Monitor de Inicio: solo mientras Inicio está a la vista ═══
+
+    /// <summary>Servidores que Inicio encendió solo (al salir de Inicio se apagan; los encendidos a mano se quedan).</summary>
     private readonly HashSet<Guid> _homePeeks = [];
+    /// <summary>Huellas ya comprobadas en esta sesión (para no volver a preguntar cada vez que se vuelve a Inicio).</summary>
     private readonly Dictionary<Guid, bool> _hostKeyKnown = [];
+    private bool _homeVisible;
+    private bool _windowVisible = true;
+    private int _homeGeneration;
+
+    public IReadOnlySet<Guid> HomePeeks => _homePeeks;
+
+    /// <summary>Servidores que Inicio no pudo vigilar por no tener la huella confirmada (o por bastión).</summary>
+    public IReadOnlySet<Guid> HomeSkipped { get; private set; } = new HashSet<Guid>();
+
+    /// <summary>«Pausar monitoreo» de Inicio (dura lo que la sesión de la app).</summary>
+    [ObservableProperty] public partial bool HomeMonitorPaused { get; private set; }
+
+    /// <summary>La ventana está a la vista (oculta en la bandeja = Inicio no se ve).</summary>
+    public bool WindowVisible
+    {
+        get => _windowVisible;
+        set { _windowVisible = value; UpdateHomeVisibility(); }
+    }
+
+    private void UpdateHomeVisibility()
+    {
+        var visible = IsHome && _windowVisible;
+        if (visible == _homeVisible) return;
+        _homeVisible = visible;
+        if (visible) _ = StartHomeMonitor();
+        else StopHomeMonitor();
+    }
+
+    /// <summary>Inicio a la vista: enciende el monitor de los servidores SSH en línea con huella confirmada.</summary>
+    public async Task StartHomeMonitor()
+    {
+        if (Monitor is null || HomeMonitorPaused || !_homeVisible) return;
+        var generation = _homeGeneration;
+        var live = LiveSshServers();
+        var candidates = _catalog.Servers.Where(s => s.Ssh is not null && StatusOf(s).IsOnline &&
+                                                     !Monitor.IsPeeking(s.Id) && !live.Contains(s.Id)).ToList();
+        if (candidates.Count == 0) return;
+        List<Server> known;
+        if (IsDemo) known = candidates;
+        else
+        {
+            var unchecked_ = candidates.Where(s => !_hostKeyKnown.ContainsKey(s.Id) && SshConnector.CanProbeHostKey(s)).ToList();
+            var results = await Task.WhenAll(unchecked_.Select(async s => (s.Id, Known: await ProbeHostKey(s) is HostKeyStatus.Known)));
+            foreach (var (id, ok) in results) _hostKeyKnown[id] = ok;
+            known = [.. candidates.Where(s => _hostKeyKnown.GetValueOrDefault(s.Id))];
+        }
+        // Pudo pausarse o salir de Inicio mientras se comprobaban las huellas.
+        if (HomeMonitorPaused || !_homeVisible || generation != _homeGeneration) return;
+        foreach (var s in known)
+        {
+            if (Monitor.IsPeeking(s.Id)) continue;
+            Monitor.SetPeek(s.Id, true);
+            _homePeeks.Add(s.Id);
+        }
+        HomeSkipped = candidates.Select(s => s.Id).Except(known.Select(s => s.Id)).ToHashSet();
+        if (known.Count > 0) MonitorTick();
+        RefreshHome();
+    }
+
+    /// <summary>Inicio dejó de verse (o se pausó): apaga solo lo que encendió Inicio.</summary>
+    public void StopHomeMonitor()
+    {
+        _homeGeneration++;
+        foreach (var id in _homePeeks.ToList())
+            if (Monitor?.IsPeeking(id) == true) Monitor.SetPeek(id, false);
+        _homePeeks.Clear();
+        RefreshHome();
+    }
+
+    [RelayCommand]
+    public void ToggleHomeMonitorPause()
+    {
+        HomeMonitorPaused = !HomeMonitorPaused;
+        if (HomeMonitorPaused) StopHomeMonitor();
+        else _ = StartHomeMonitor();
+    }
+
+    /// <summary>Última vez que cada servidor respondió (desde que se abrió la app).</summary>
+    public IReadOnlyDictionary<Guid, DateTimeOffset> LastSeen => _lastSeen;
+    private readonly Dictionary<Guid, DateTimeOffset> _lastSeen = [];
+
+    /// <summary>Última comprobación de todos los servidores («Actualizado hace X s»).</summary>
+    public DateTimeOffset? LastHealthCheck { get; private set; }
+
+    /// <summary>Muestra fresca del monitor (solo si está en vivo).</summary>
+    public Core.Monitor.MonitorSample? FreshSample(Server s) =>
+        Monitor is { } m && m.State(s.Id).Kind == Core.Monitor.MonitorStateKind.Live ? m.History(s.Id)?.Latest : null;
+
+    /// <summary>Avisos de un servidor en línea (latencia, disco, RAM, CPU).</summary>
+    public IReadOnlyList<Core.Monitor.FleetIssue> IssuesOf(Server s) =>
+        StatusOf(s).IsOnline ? Core.Monitor.Fleet.Issues(FreshSample(s), StatusOf(s).LatencyMs) : [];
+
+    public ServerStatus Status(Server s) => StatusOf(s);
 
     private ServerStatus StatusOf(Server s) => ServerStatus.From(_health.GetValueOrDefault(s.Id),
         sessionOpen: Tabs.Any(t => ServerOf(t) == s.Id && t switch
@@ -375,6 +477,7 @@ public sealed partial class MainViewModel : ObservableObject
         _reveal.Keep(value?.Server.Id);
         value?.SyncReveal();
         OnPropertyChanged(nameof(IsHome));
+        UpdateHomeVisibility();
         OnPropertyChanged(nameof(CanOpenFiles));
         OnPropertyChanged(nameof(CanOpenTerminal));
         OnPropertyChanged(nameof(CanOpenRdp));
@@ -534,11 +637,31 @@ public sealed partial class MainViewModel : ObservableObject
         });
 
     /// <summary>Inicio: lo que se ve sin servidor ni pestaña elegidos.</summary>
-    public HomeViewModel Home { get; } = new();
+    public HomeViewModel Home => _home ??= new HomeViewModel(this);
+    private HomeViewModel? _home;
 
-    private void RefreshHome() => Home.Refresh(_catalog.Servers, StatusOf, MonitorOf,
-        Alerts is null ? [] : Alerts.Rows(_catalog.Servers).Select(r => (r.Server, Core.Monitor.AlertText.MenuLine(r.Alert, DateTimeOffset.Now))),
-        Tabs, s => GoToServer(s, connect: false), t => SelectedTab = t, DateTime.Now);
+    public IReadOnlyList<Server> ServersForHome => _catalog.Servers;
+
+    /// <summary>Avisos activos de los vigilados, con su texto para Inicio.</summary>
+    public IEnumerable<(Server Server, string Text)> AlertRows(DateTimeOffset now) =>
+        Alerts is null ? [] : Alerts.Rows(_catalog.Servers).Select(r => (r.Server, Core.Monitor.AlertText.MenuLine(r.Alert, now)));
+
+    private void RefreshHome() => Home.Refresh();
+
+    /// <summary>Botón «Archivos» de una tarjeta de Inicio.</summary>
+    public void OpenFilesFor(Server server)
+    {
+        GoToServer(server, connect: false);
+        SelectedTab = null;
+        OpenFiles();
+    }
+
+    /// <summary>Botón «Terminal» de una tarjeta de Inicio.</summary>
+    public void OpenTerminalFor(Server server)
+    {
+        GoToServer(server, connect: false);
+        OpenTerminal();
+    }
 
     /// <summary>Volver a Inicio: sin servidor elegido y sin pestaña a la vista (las pestañas siguen abiertas).</summary>
     [RelayCommand]
@@ -590,14 +713,24 @@ public sealed partial class MainViewModel : ObservableObject
     {
         var servers = _catalog.Servers.ToList();
         var results = await Task.WhenAll(servers.Select(s => HealthCheck.Check(s, _probe)));
-        for (var i = 0; i < servers.Count; i++) _health[servers[i].Id] = results[i];
+        for (var i = 0; i < servers.Count; i++) Record(servers[i].Id, results[i]);
+        LastHealthCheck = DateTimeOffset.Now;
         Rebuild();
+        if (_homeVisible) await StartHomeMonitor(); // los que pasaron a responder con Inicio a la vista
     }
 
-    private async Task RefreshHealthAsync(Server server)
+    /// <summary>«Reintentar» de Inicio y «Comprobar estado» de un servidor.</summary>
+    public async Task RefreshHealthAsync(Server server)
     {
-        _health[server.Id] = await HealthCheck.Check(server, _probe);
+        Record(server.Id, await HealthCheck.Check(server, _probe));
         Rebuild();
+        if (_homeVisible) await StartHomeMonitor();
+    }
+
+    private void Record(Guid id, ServerHealth health)
+    {
+        _health[id] = health;
+        if (health.Reachable) _lastSeen[id] = DateTimeOffset.Now;
     }
 
     public ServerFormViewModel CreateForm(NewServerKind kind) =>
