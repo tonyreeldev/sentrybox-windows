@@ -211,12 +211,12 @@ public sealed partial class HomeViewModel(MainViewModel owner) : ObservableObjec
         HasFleetSection = sshOnline.Count > 0;
         AllChip = $"Todos ({sshOnline.Count})";
         AlertsChip = $"Con alertas ({sshOnline.Count(s => issues[s.Id].Count > 0)})";
-        var fleet = Core.Monitor.Fleet.Entries(servers.Where(s => s.Ssh is not null), owner.Status, owner.FreshSample, Filter);
+        var fleet = Core.Monitor.Fleet.Entries(servers.Where(s => s.Ssh is not null), owner.Status, owner.ShownSample, Filter);
         foreach (var id in _cards.Keys.Except(fleet.Select(s => s.Id)).ToList()) _cards.Remove(id);
         var cards = fleet.Select(s =>
         {
             if (!_cards.TryGetValue(s.Id, out var card)) _cards[s.Id] = card = new FleetCardViewModel(s, owner.MonitorOf(s), owner);
-            card.Update(s, status[s.Id].LatencyMs, issues[s.Id], owner.FreshSample(s));
+            card.Update(s, status[s.Id].LatencyMs, issues[s.Id], owner.ShownSample(s));
             return card;
         }).ToList();
         if (!cards.SequenceEqual(Fleet))

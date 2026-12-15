@@ -134,6 +134,7 @@ public sealed class QuickMonitorTests : IDisposable
     public async Task HomeTurnsOnOnlyOnlineWithKnownKeyAndOffWhenLeaving()
     {
         var vm = Fleet();
+        vm.HomeGrace = TimeSpan.Zero; // sin plazo: se apaga al salir
         await vm.RefreshHealthAsync();
         vm.WindowVisible = true; // Inicio a la vista
         await vm.StartHomeMonitor();
@@ -156,8 +157,31 @@ public sealed class QuickMonitorTests : IDisposable
         await vm.StartHomeMonitor();
         Assert.True(vm.IsManualPeek(Web.Id));
         Assert.Contains(Api.Id, vm.HomePeeks);
+        vm.HomeGrace = TimeSpan.Zero;
         vm.WindowVisible = false; // ventana a la bandeja
         Assert.Equal([Web.Id], vm.Monitor!.Peeking);
+    }
+
+    [Fact]
+    public async Task ComingBackSoonKeepsHomeMonitor()
+    {
+        var vm = Fleet();
+        vm.HomeGrace = TimeSpan.FromMilliseconds(300);
+        await vm.RefreshHealthAsync();
+        vm.WindowVisible = true;
+        await vm.StartHomeMonitor();
+        var before = vm.Monitor!.Peeking.ToHashSet();
+        Assert.NotEmpty(before);
+        vm.WindowVisible = false; // sale de Inicio un momento
+        Assert.Equal(before, vm.Monitor.Peeking.ToHashSet());
+        vm.WindowVisible = true; // vuelve antes del plazo
+        await Task.Delay(600);
+        Assert.Equal(before, vm.Monitor.Peeking.ToHashSet());
+        Assert.Equal(before, vm.HomePeeks.ToHashSet());
+        vm.WindowVisible = false; // sale y no vuelve
+        await Task.Delay(600);
+        Assert.Empty(vm.Monitor.Peeking);
+        Assert.Empty(vm.HomePeeks);
     }
 
     [Fact]

@@ -332,13 +332,32 @@ public sealed partial class MainViewModel : ObservableObject
         set { _windowVisible = value; UpdateHomeVisibility(); }
     }
 
+    /// <summary>
+    /// Cuánto sigue el monitor de Inicio encendido después de salir de Inicio: si se vuelve antes (cambiar a una terminal
+    /// y regresar), las tarjetas siguen con sus datos y no se reconecta todo.
+    /// </summary>
+    public TimeSpan HomeGrace { get; set; } = TimeSpan.FromMinutes(2);
+    private CancellationTokenSource? _pendingStop;
+
     private void UpdateHomeVisibility()
     {
         var visible = IsHome && _windowVisible;
         if (visible == _homeVisible) return;
         _homeVisible = visible;
+        _pendingStop?.Cancel();
+        _pendingStop = null;
         if (visible) _ = StartHomeMonitor();
-        else StopHomeMonitor();
+        else if (HomeGrace <= TimeSpan.Zero) StopHomeMonitor();
+        else _ = StopHomeMonitorLater(_pendingStop = new CancellationTokenSource());
+    }
+
+    private async Task StopHomeMonitorLater(CancellationTokenSource cts)
+    {
+        try { await Task.Delay(HomeGrace, cts.Token); }
+        catch (OperationCanceledException) { return; }
+        if (_pendingStop != cts || _homeVisible) return;
+        _pendingStop = null;
+        StopHomeMonitor();
     }
 
     /// <summary>Inicio a la vista: enciende el monitor de los servidores SSH en línea con huella confirmada.</summary>
@@ -375,6 +394,8 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Inicio dejó de verse (o se pausó): apaga solo lo que encendió Inicio.</summary>
     public void StopHomeMonitor()
     {
+        _pendingStop?.Cancel();
+        _pendingStop = null;
         _homeGeneration++;
         foreach (var id in _homePeeks.ToList())
             if (Monitor?.IsPeeking(id) == true) Monitor.SetPeek(id, false);
@@ -400,6 +421,17 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Muestra fresca del monitor (solo si está en vivo).</summary>
     public Core.Monitor.MonitorSample? FreshSample(Server s) =>
         Monitor is { } m && m.State(s.Id).Kind == Core.Monitor.MonitorStateKind.Live ? m.History(s.Id)?.Latest : null;
+
+    /// <summary>Cuánto vale la última lectura para mostrarla en Inicio mientras llega una nueva.</summary>
+    public static readonly TimeSpan ShownSampleAge = TimeSpan.FromMinutes(10);
+
+    /// <summary>
+    /// Lo que muestran las tarjetas de Inicio: la lectura en vivo o, si el monitor se apagó hace poco, la última que hubo
+    /// (así al volver a Inicio no quedan vacías mientras se reconecta).
+    /// </summary>
+    public Core.Monitor.MonitorSample? ShownSample(Server s) =>
+        FreshSample(s) ?? (StatusOf(s).IsOnline && Monitor?.History(s.Id)?.Latest is { } last &&
+                           DateTimeOffset.Now - last.Date < ShownSampleAge ? last : null);
 
     /// <summary>Avisos de un servidor en línea (latencia, disco, RAM, CPU).</summary>
     public IReadOnlyList<Core.Monitor.FleetIssue> IssuesOf(Server s) =>
