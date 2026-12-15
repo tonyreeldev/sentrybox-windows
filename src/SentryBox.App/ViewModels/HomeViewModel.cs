@@ -219,11 +219,7 @@ public sealed partial class HomeViewModel(MainViewModel owner) : ObservableObjec
             card.Update(s, status[s.Id].LatencyMs, issues[s.Id], owner.ShownSample(s));
             return card;
         }).ToList();
-        if (!cards.SequenceEqual(Fleet))
-        {
-            Fleet.Clear();
-            foreach (var c in cards) Fleet.Add(c);
-        }
+        Reorder(Fleet, cards);
         FleetEmpty = HasFleetSection && Fleet.Count == 0;
 
         PauseLabel = owner.HomeMonitorPaused ? "Reanudar monitoreo" : "Pausar monitoreo";
@@ -257,6 +253,25 @@ public sealed partial class HomeViewModel(MainViewModel owner) : ObservableObjec
             : "Sin señal desde que abriste la app");
 
     /// <summary>Reemplaza el contenido solo si cambió (evita parpadeos y que se pierda el ratón sobre una tarjeta).</summary>
+    /// <summary>
+    /// Deja <paramref name="target"/> igual a <paramref name="items"/> con los mínimos cambios (quitar, mover, insertar):
+    /// las tarjetas que siguen no se vuelven a crear ni a dibujar.
+    /// </summary>
+    public static void Reorder<T>(ObservableCollection<T> target, IReadOnlyList<T> items) where T : class
+    {
+        if (target.SequenceEqual(items)) return;
+        var keep = items.ToHashSet();
+        for (var i = target.Count - 1; i >= 0; i--)
+            if (!keep.Contains(target[i])) target.RemoveAt(i);
+        for (var i = 0; i < items.Count; i++)
+        {
+            var at = target.IndexOf(items[i]);
+            if (at == i) continue;
+            if (at < 0) target.Insert(i, items[i]);
+            else target.Move(at, i);
+        }
+    }
+
     private static void Sync<T>(ObservableCollection<T> target, IReadOnlyList<T> items, Func<T, T, bool> same)
     {
         if (target.Count == items.Count && target.Zip(items).All(p => same(p.First, p.Second))) return;

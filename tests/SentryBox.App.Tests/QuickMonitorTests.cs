@@ -229,3 +229,27 @@ public sealed class QuickMonitorTests : IDisposable
         Assert.True(vm.Home.FleetEmpty);
     }
 }
+
+public class ReorderTests
+{
+    [Fact]
+    public void MovesInsteadOfRebuilding()
+    {
+        string a = "a", b = "b", c = "c", d = "d";
+        var list = new System.Collections.ObjectModel.ObservableCollection<string>([a, b, c]);
+        var resets = 0;
+        var changes = 0;
+        list.CollectionChanged += (_, e) =>
+        {
+            changes++;
+            if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Reset) resets++;
+        };
+        SentryBox.App.ViewModels.HomeViewModel.Reorder(list, [c, a, d]);
+        Assert.Equal([c, a, d], list);
+        Assert.Equal(0, resets);
+        Assert.Equal(3, changes); // quitar b, mover c, insertar d
+        changes = 0;
+        SentryBox.App.ViewModels.HomeViewModel.Reorder(list, [c, a, d]);
+        Assert.Equal(0, changes);
+    }
+}

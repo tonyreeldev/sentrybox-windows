@@ -42,7 +42,7 @@ public class FleetTests
         };
         ServerStatus Status(Server s) => s == off ? ServerStatus.Offline : ServerStatus.Online(20);
         var all = new[] { calm, nodata, busy, warn, crit, off };
-        Assert.Equal(["zeta", "beta", "gamma", "alfa", "delta"],
+        Assert.Equal(["zeta", "beta", "alfa", "gamma", "delta"], // normales por nombre, aunque gamma use más
             Fleet.Entries(all, Status, s => samples.GetValueOrDefault(s.Id), FleetFilter.All).Select(s => s.Name));
         Assert.Equal(["zeta", "beta"], Fleet.Entries(all, Status, s => samples.GetValueOrDefault(s.Id), FleetFilter.Alerts).Select(s => s.Name));
         Assert.Equal(["gamma"], Fleet.Entries(all, Status, s => samples.GetValueOrDefault(s.Id), FleetFilter.Windows).Select(s => s.Name));

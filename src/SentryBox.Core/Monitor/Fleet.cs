@@ -73,7 +73,7 @@ public static class Fleet
         };
         return [.. rows
             .OrderBy(r => Rank(Level(r.Issues), r.Sample))
-            .ThenByDescending(r => PeakUsage(r.Sample))
+            // Dentro de cada nivel, por nombre (no por uso: cambia en cada lectura y las tarjetas saltarían de sitio).
             .ThenBy(r => r.Server.Name, StringComparer.Create(CultureInfo.GetCultureInfo("es-ES"), ignoreCase: true))
             .Select(r => r.Server)];
     }

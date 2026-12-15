@@ -346,6 +346,7 @@ public sealed partial class MainViewModel : ObservableObject
         _homeVisible = visible;
         _pendingStop?.Cancel();
         _pendingStop = null;
+        if (visible && _homeDirty) RefreshHome();
         if (visible) _ = StartHomeMonitor();
         else if (HomeGrace <= TimeSpan.Zero) StopHomeMonitor();
         else _ = StopHomeMonitorLater(_pendingStop = new CancellationTokenSource());
@@ -674,7 +675,18 @@ public sealed partial class MainViewModel : ObservableObject
         });
 
     /// <summary>Inicio: lo que se ve sin servidor ni pestaña elegidos.</summary>
-    public HomeViewModel Home => _home ??= new HomeViewModel(this);
+    public HomeViewModel Home
+    {
+        get
+        {
+            if (_home is null)
+            {
+                _home = new HomeViewModel(this);
+                _home.Refresh();
+            }
+            return _home;
+        }
+    }
     private HomeViewModel? _home;
 
     public IReadOnlyList<Server> ServersForHome => _catalog.Servers;
@@ -683,7 +695,29 @@ public sealed partial class MainViewModel : ObservableObject
     public IEnumerable<(Server Server, string Text)> AlertRows(DateTimeOffset now) =>
         Alerts is null ? [] : Alerts.Rows(_catalog.Servers).Select(r => (r.Server, Core.Monitor.AlertText.MenuLine(r.Alert, now)));
 
-    private void RefreshHome() => Home.Refresh();
+    private bool _homeRefreshQueued, _homeDirty;
+
+    /// <summary>La app real agrupa los recálculos de Inicio en el bucle de la interfaz (las pruebas lo hacen al momento).</summary>
+    public bool DeferHomeRefresh { get; init; }
+
+    /// <summary>
+    /// Recalcula Inicio una sola vez aunque se pida varias veces seguidas (cada monitor que se enciende, cada aviso…),
+    /// y solo si Inicio está a la vista; al volver a Inicio se recalcula.
+    /// </summary>
+    private void RefreshHome()
+    {
+        if (_home is null) return;
+        if (!DeferHomeRefresh) { _home.Refresh(); return; } // pruebas: sin bucle de la interfaz
+        if (!_homeVisible) { _homeDirty = true; return; }
+        if (_homeRefreshQueued) return;
+        _homeRefreshQueued = true;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            _homeRefreshQueued = false;
+            _homeDirty = false;
+            Home.Refresh();
+        }, Avalonia.Threading.DispatcherPriority.Background);
+    }
 
     /// <summary>Botón «Archivos» de una tarjeta de Inicio.</summary>
     public void OpenFilesFor(Server server)

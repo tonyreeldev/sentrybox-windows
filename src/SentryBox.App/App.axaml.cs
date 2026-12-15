@@ -39,7 +39,8 @@ public partial class App : Application
             var vm = new MainViewModel(catalog, secretsAreTemporary: !OperatingSystem.IsWindows() && !demo,
                 probe: demo ? Demo.Probe : null, pool: new SshSessionPool(connector),
                 notifier: demo ? new DemoNotifier() : notifier, monitorReader: demo ? new DemoMonitorReader() : null)
-                { SettingsStore = new SettingsStore(demoSettings ?? SettingsStore.DefaultPath), IsDemo = demo };
+                { SettingsStore = new SettingsStore(demoSettings ?? SettingsStore.DefaultPath), IsDemo = demo,
+                DeferHomeRefresh = true };
             var updates = new Update.UpdatesViewModel(vm, Update.UpdatesViewModel.CreateDefault());
             vm.Updates = updates;
             var window = new MainWindow { DataContext = vm, ServersPath = serversPath };
