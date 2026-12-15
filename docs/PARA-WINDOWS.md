@@ -1,5 +1,7 @@
 # Mejoras hechas en la Mac para llevar a Windows
 
+> **Hecho (15/12/2026, TR-DEV-WK, rama `v0.3.0`)**: los cuatro puntos. Detalle en `docs/ESTADO.md` (sección v0.3.0).
+
 Cosas que nacieron en la app de la Mac (versiones 1.0.3 y 1.0.4, 14/12/2026) y que hay que aplicar aquí antes de la
 próxima versión de Windows (propuesta: **0.3.0**, en `src/SentryBox.App/SentryBox.App.csproj` y
 `installer/SentryBox.iss`). El código de referencia de la Mac está en el repo público

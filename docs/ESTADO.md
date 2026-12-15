@@ -221,3 +221,35 @@ dotnet test
   oculta al cambiar de servidor. Las claves SSH no llevan ojo (son archivos; la frase no se guarda).
 - Pruebas: 283 Core + 63 App, todas verdes. Probado en vivo por el usuario: todo bien.
 - Release v0.2.1 con `SentryBox-0.2.1-setup-x64.exe` (commit de versión `ae76a87`).
+
+## v0.3.0: mejoras de la Mac 1.0.3 y 1.0.4 (15/12/2026, TR-DEV-WK) — rama `v0.3.0`
+
+Lo de `docs/PARA-WINDOWS.md`, los cuatro puntos:
+
+1. **Monitor sin terminal** (〰): `MonitorCenter.SetPeek` lee CPU/RAM/disco por una conexión propia cada 5 s sin abrir
+   terminal; se apaga solo si el servidor no responde o la huella no está confirmada. Botones en la fila, la tarjeta de
+   Inicio y el detalle del servidor. (`967ce11`)
+2. **Inicio = panel de la flota**: KPIs, avisos activos, «Necesitan atención», tarjetas «En línea» con filtros y
+   barras/anillo de uso, sesiones. Mientras Inicio está a la vista vigila él mismo los servidores SSH con huella conocida
+   (pausable); no confirma huellas nuevas por su cuenta. Reglas en `Core/Monitor/Fleet.cs`. (`7c44f5c`)
+3. **Lista lateral compacta**: filas de una línea con latencia o la alerta más grave, «SIN CONEXIÓN» primero, grupos
+   plegables con «en línea/total», menú de protocolo y filtro segmentado. (`5a39984`)
+4. **Actualizaciones automáticas** (`Core/Update`, `App/Update`):
+   - Busca 8 s después de abrir y cada 24 h en releases/latest de `tonyreeldev/sentrybox-windows` (o en
+     `SENTRYBOX_UPDATE_FEED`, admite `file:///…` para probar). Descarga `SentryBox-<ver>-setup-x64.exe` a
+     `%LOCALAPPDATA%\SentryBox\Actualizaciones\<ver>\`.
+   - Solo acepta un instalador con firma Authenticode íntegra (WinVerifyTrust) **del mismo certificado** que firmó el
+     `SentryBox.exe` que corre, y cuya ProductVersion sea la anunciada. Si no, lo borra y lo dice.
+   - Se instala al salir (proceso aparte de PowerShell: espera a que SentryBox termine, `/VERYSILENT`) o con «Reiniciar
+     y actualizar» (píldora en Inicio, Ajustes). Bandeja: «Buscar actualizaciones…». Ajustes → ACTUALIZACIONES.
+   - Una copia sin firmar (compilación de desarrollo) no se actualiza.
+   - **Firma**: certificado propio `CN=SentryBox Dev (Tony Reel)` (RSA 3072, 10 años, clave NO exportable) solo en
+     `Cert:\CurrentUser\My` de **TR-DEV-WK**; huella `D2CBC09A43A3B781F3EFA77A2EF9FB0D5C0E05DA`. `scripts/build-installer.ps1`
+     firma el exe y el instalador (`-CreateCert` la primera vez, `-NoSign` para compilar sin firma). **Publicar siempre
+     desde TR-DEV-WK**: si el certificado se pierde, las copias instaladas dejan de actualizarse solas (habría que
+     instalar a mano una versión firmada con el nuevo).
+   - La 0.2.1 instalada no tiene actualizador: a la 0.3.0 se llega instalándola a mano; desde ahí, automático.
+   - Probado 15/12 con canal local: 0.3.0 firmada detecta 0.3.1 firmada (píldora «SentryBox 0.3.1 lista»); 0.3.1 sin
+     firma se rechaza y se borra; el proceso de cierre espera, instala en silencio y vuelve a abrir la app.
+
+Pruebas: Core 305, App 74. Falta: prueba en vivo del usuario con servidores reales y publicar v0.3.0 (con su OK).

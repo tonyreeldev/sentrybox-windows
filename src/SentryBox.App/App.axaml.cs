@@ -40,6 +40,8 @@ public partial class App : Application
                 probe: demo ? Demo.Probe : null, pool: new SshSessionPool(connector),
                 notifier: demo ? new DemoNotifier() : notifier, monitorReader: demo ? new DemoMonitorReader() : null)
                 { SettingsStore = new SettingsStore(demoSettings ?? SettingsStore.DefaultPath), IsDemo = demo };
+            var updates = new Update.UpdatesViewModel(vm, Update.UpdatesViewModel.CreateDefault());
+            vm.Updates = updates;
             var window = new MainWindow { DataContext = vm, ServersPath = serversPath };
             TerminalLook = vm.TerminalLook;
             // La primera vez: bienvenida (una sola vez por arranque, aunque la ventana se oculte y vuelva).
@@ -58,6 +60,9 @@ public partial class App : Application
                 if (window.WindowState == Avalonia.Controls.WindowState.Minimized) window.WindowState = Avalonia.Controls.WindowState.Normal;
                 window.Activate();
             }
+            // Al salir de verdad: si hay una versión descargada, se instala cuando SentryBox termine.
+            var relaunch = false;
+            desktop.Exit += (_, _) => updates.InstallOnExit(relaunch);
             void Quit()
             {
                 window.ExitRequested = true;
@@ -67,8 +72,12 @@ public partial class App : Application
             }
             window.Closed += (_, _) => { if (window.ExitRequested || !vm.HasWatched) desktop.Shutdown(); };
             _tray = new Alerts.AppTray(this, vm, Reveal, Quit);
+            void RestartToUpdate() { relaunch = true; Quit(); }
+            updates.RestartRequested += RestartToUpdate;
+            window.RestartToUpdateRequested += RestartToUpdate;
             if (notifier is not null) notifier.OnOpen = id => { Reveal(); vm.Reveal(id); };
             vm.Start();
+            updates.Start();
             if (demo) Demo.Seed(vm, catalog);
             // Al iniciar sesión (entrada «Run»): solo la bandeja, si hay algo que vigilar.
             if (desktop.Args?.Contains(Alerts.LoginItem.BackgroundArg) != true || !vm.HasWatched)

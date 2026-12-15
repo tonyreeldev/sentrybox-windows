@@ -37,6 +37,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     public const string KofiUrl = "https://ko-fi.com/tonyreel";
 
     private readonly MainViewModel _main;
+
+    /// <summary>Sección «Actualizaciones» (null en las pruebas).</summary>
+    public Update.UpdatesViewModel? Updates => _main.Updates;
     private readonly Func<bool> _loginItemEnabled;
     private readonly Action<bool> _setLoginItem;
 

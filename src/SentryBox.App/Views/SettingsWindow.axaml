@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:SentryBox.App.ViewModels"
+        xmlns:upd="using:SentryBox.App.Update"
         xmlns:app="using:SentryBox.App"
         x:Class="SentryBox.App.Views.SettingsWindow"
         x:DataType="vm:SettingsViewModel"
@@ -102,6 +103,20 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+        </StackPanel>
+
+        <StackPanel Spacing="8" DataContext="{Binding Updates}" IsVisible="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).Updates, Converter={x:Static ObjectConverters.IsNotNull}}"
+                    x:DataType="upd:UpdatesViewModel">
+          <TextBlock Classes="section" Text="ACTUALIZACIONES" />
+          <ToggleSwitch IsChecked="{Binding Enabled}" IsEnabled="{Binding CanUpdate}"
+                        OnContent="Descargar las versiones nuevas e instalarlas al cerrar" OffContent="Descargar las versiones nuevas e instalarlas al cerrar" />
+          <TextBlock TextWrapping="Wrap" FontSize="13" Text="{Binding Status}"
+                     Foreground="{Binding IsFailed, Converter={x:Static vm:Labels.WarningOrPlain}}" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Classes="secondary" Content="Buscar ahora" Command="{Binding CheckCommand}" IsEnabled="{Binding CanUpdate}" />
+            <Button Classes="primary" Content="Reiniciar y actualizar" Command="{Binding RestartNowCommand}" IsVisible="{Binding IsReady}" />
+          </StackPanel>
+          <TextBlock Classes="hint" Text="{Binding Help}" />
         </StackPanel>
 
         <StackPanel Spacing="8">

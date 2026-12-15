@@ -228,6 +228,9 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Al cerrar la app: suelta las conexiones de «Vigilar» y del monitor sin terminal.</summary>
     public void StopMonitor() => Monitor?.Stop();
 
+    /// <summary>Actualizaciones automáticas (null en las pruebas).</summary>
+    public Update.UpdatesViewModel? Updates { get; set; }
+
     /// <summary>Modo demostración: el monitor sin terminal se enciende sin comprobar huellas.</summary>
     public bool IsDemo { get; init; }
 

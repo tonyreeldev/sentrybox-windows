@@ -102,6 +102,12 @@ public sealed class AppTray : IDisposable
             Update();
         };
         menu.Add(login);
+        if (_vm.Updates is { CanUpdate: true } updates)
+        {
+            var check = new NativeMenuItem("Buscar actualizaciones…");
+            check.Click += (_, _) => { _reveal(); _ = updates.CheckAndReport(); };
+            menu.Add(check);
+        }
         menu.Add(new NativeMenuItemSeparator());
         var quit = new NativeMenuItem("Salir de SentryBox");
         quit.Click += (_, _) => _quit();

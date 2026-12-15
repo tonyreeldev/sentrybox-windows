@@ -14,6 +14,9 @@ public sealed record AppSettings
 
     public LocalShellKind LocalShell { get; init; } = LocalShellKind.Auto;
 
+    /// <summary>Descargar las versiones nuevas e instalarlas al cerrar (por defecto, sí).</summary>
+    public bool AutoUpdate { get; init; } = true;
+
     /// <summary>Perfil de Windows Terminal (guid) del que salen la apariencia y, en «Automática», la shell;
     /// null = el predeterminado de Windows Terminal.</summary>
     public string? TerminalProfile { get; init; }

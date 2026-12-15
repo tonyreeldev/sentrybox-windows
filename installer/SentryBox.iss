@@ -3,7 +3,7 @@
 ; Instalación por usuario (sin permisos de administrador), como las apps de terminal habituales.
 
 #ifndef AppVersion
-  #define AppVersion "0.2.1"
+  #define AppVersion "0.3.0"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\publish\win-x64"
@@ -17,6 +17,10 @@ AppId={{6C1F5B0E-3D7A-4B8E-9C2D-5E4F1A7B9C30}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
+; El actualizador comprueba que el instalador descargado diga la versión anunciada (ProductVersion).
+VersionInfoVersion={#AppVersion}
+VersionInfoProductVersion={#AppVersion}
+VersionInfoProductTextVersion={#AppVersion}
 AppPublisher=Tony Reel
 AppPublisherURL=https://github.com/tonyreeldev
 AppSupportURL=https://ko-fi.com/tonyreel
