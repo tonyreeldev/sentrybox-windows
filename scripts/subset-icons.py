@@ -6,7 +6,8 @@ src, cpfile, out, csout = sys.argv[1:5]
 names = ["terminal","dns","computer","add","folder_open","search","key","lock","upload_file","filter_list","more_vert",
  "close","edit","delete","refresh","desktop_windows","tv","shield","verified_user","gpp_maybe","keyboard_arrow_down",
  "check","error","sync","link","content_copy","person","lan","visibility","folder_shared","cloud_off","bolt","star","tune","content_paste","fullscreen","screen_share",
- "folder","description","settings","code","data_object","article","inventory_2","image","history","draft","arrow_back","arrow_forward","arrow_upward","home","upload","download","create_new_folder","note_add","drive_file_rename_outline","save","difference","restore","undo","open_in_new","picture_in_picture","login"]
+ "folder","description","settings","code","data_object","article","inventory_2","image","history","draft","arrow_back","arrow_forward","arrow_upward","home","upload","download","create_new_folder","note_add","drive_file_rename_outline","save","difference","restore","undo","open_in_new","picture_in_picture","login",
+ "airwave","pause_circle","play_circle","warning","notifications","check_circle","chevron_right","expand_more","keyboard","update"]
 cps = {}
 for line in open(cpfile, encoding="utf-8"):
     n, c = line.split()

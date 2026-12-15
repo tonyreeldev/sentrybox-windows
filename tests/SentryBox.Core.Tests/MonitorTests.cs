@@ -270,6 +270,95 @@ public class MonitorCenterTests
     }
 
     [Fact]
+    public async Task PeekReadsEvery5SecondsWithOwnConnection()
+    {
+        var reader = new FakeReader();
+        var center = new MonitorCenter(reader);
+        var s = Ssh("a");
+        center.SetPeek(s.Id, true);
+        var none = new HashSet<Guid>();
+        foreach (var t in new[] { 0, 1, 5, 10 })
+        {
+            center.Tick([s], none, T0.AddSeconds(t));
+            await center.Drain();
+        }
+        Assert.Equal(3, reader.Calls.Count); // 0, 5 y 10
+        Assert.All(reader.Calls, c => Assert.True(c.Watch)); // conexión propia, sin terminal
+        Assert.Equal(MonitorStateKind.Live, center.State(s.Id).Kind);
+    }
+
+    [Fact]
+    public async Task PeekOffReleasesConnectionAndGoesOffline()
+    {
+        var reader = new FakeReader();
+        var center = new MonitorCenter(reader);
+        var s = Ssh("a");
+        center.SetPeek(s.Id, true);
+        center.Tick([s], new HashSet<Guid>(), T0);
+        await center.Drain();
+        center.SetPeek(s.Id, false);
+        center.Tick([s], new HashSet<Guid>(), T0.AddSeconds(1));
+        Assert.Contains(s.Id, reader.Released);
+        Assert.Equal(MonitorStateKind.Offline, center.State(s.Id).Kind);
+    }
+
+    [Fact]
+    public async Task PeekOffOnWatchedKeepsConnectionAndBackTo60Seconds()
+    {
+        var reader = new FakeReader();
+        var center = new MonitorCenter(reader);
+        var s = Ssh("a", watch: true);
+        center.SetPeek(s.Id, true);
+        center.Tick([s], new HashSet<Guid>(), T0);
+        await center.Drain();
+        center.SetPeek(s.Id, false);
+        center.Tick([s], new HashSet<Guid>(), T0.AddSeconds(5));
+        await center.Drain();
+        Assert.Empty(reader.Released);
+        Assert.Single(reader.Calls); // a los 5 s ya no lee: vuelve a 60 s
+        center.Tick([s], new HashSet<Guid>(), T0.AddSeconds(60));
+        await center.Drain();
+        Assert.Equal(2, reader.Calls.Count);
+    }
+
+    [Fact]
+    public async Task PeekTurnsItselfOffWhenItCannotConnect()
+    {
+        var reader = new FakeReader { Handler = (_, _) => throw new MonitorException(MonitorErrorKind.NoConnection) };
+        var center = new MonitorCenter(reader);
+        Server a = Ssh("a"), b = Ssh("b");
+        var changed = new List<Guid>();
+        center.PeekChanged += id => { lock (changed) changed.Add(id); };
+        center.SetPeek(a.Id, true);
+        center.Tick([a], new HashSet<Guid>(), T0);
+        await center.Drain();
+        Assert.False(center.IsPeeking(a.Id));
+        Assert.Equal(MonitorStateKind.Offline, center.State(a.Id).Kind);
+        Assert.Equal([a.Id, a.Id], changed);
+
+        reader.Handler = (_, _) => throw new HostKeyUnconfirmedException();
+        center.SetPeek(b.Id, true);
+        center.Tick([b], new HashSet<Guid>(), T0);
+        await center.Drain();
+        Assert.False(center.IsPeeking(b.Id));
+        Assert.Equal("Confirma la huella abriendo una terminal", center.State(b.Id).Message);
+    }
+
+    [Fact]
+    public void PeekOfDeletedOrNoSshServerIsRemovedAndStopClearsAll()
+    {
+        var center = new MonitorCenter(new FakeReader());
+        Server a = Ssh("a"), b = Ssh("b"), c = Ssh("c");
+        center.SetPeek(a.Id, true);
+        center.SetPeek(b.Id, true);
+        center.SetPeek(c.Id, true);
+        center.Tick([b with { Ssh = null }, c], new HashSet<Guid>(), T0);
+        Assert.Equal([c.Id], center.Peeking);
+        center.Stop();
+        Assert.Empty(center.Peeking);
+    }
+
+    [Fact]
     public async Task ReportsWrongSavedOs()
     {
         var reader = new FakeReader { Handler = (_, _) => Task.FromResult(new MonitorReading(MonitorParseTests.Sample(1), ServerOS.Windows)) };

@@ -64,6 +64,13 @@ public sealed partial class MainViewModel : ObservableObject
             {
                 if (_catalog.Find(server.Id) is { } current) Alerts?.Handle(current, o, now);
             });
+            // Monitor sin terminal encendido o apagado (también cuando se apaga solo por no poder conectar).
+            Monitor.PeekChanged += id => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (Monitor?.IsPeeking(id) != true) _homePeeks.Remove(id);
+                RefreshMonitor(id);
+                RefreshHome();
+            });
             // El saludo SSH dice otro sistema: se corrige lo guardado (como en la Mac).
             Monitor.OsMismatch += (server, os) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
@@ -177,13 +184,19 @@ public sealed partial class MainViewModel : ObservableObject
         Alerts?.Prune(WatchedServers.Select(s => s.Id).ToHashSet());
         var now = DateTimeOffset.Now;
         foreach (var (id, vm) in _monitors)
-            if (_catalog.Find(id) is { } server) vm.Refresh(Monitor, server, live.Contains(id), now, AlertsOf(id, now));
+            if (_catalog.Find(id) is { } server) RefreshOne(vm, server, live.Contains(id), now);
     }
 
     private void RefreshMonitor(Guid id)
     {
         if (Monitor is null || !_monitors.TryGetValue(id, out var vm) || _catalog.Find(id) is not { } server) return;
-        vm.Refresh(Monitor, server, LiveSshServers().Contains(id), DateTimeOffset.Now, AlertsOf(id, DateTimeOffset.Now));
+        RefreshOne(vm, server, LiveSshServers().Contains(id), DateTimeOffset.Now);
+    }
+
+    private void RefreshOne(ServerMonitorViewModel vm, Server server, bool live, DateTimeOffset now)
+    {
+        vm.Refresh(Monitor!, server, live, now, AlertsOf(server.Id, now));
+        vm.ManualPeek = IsManualPeek(server.Id);
     }
 
     private IReadOnlyList<string> AlertsOf(Guid id, DateTimeOffset now) =>
@@ -199,13 +212,93 @@ public sealed partial class MainViewModel : ObservableObject
         {
             vm = new ServerMonitorViewModel(s.Id);
             _monitors[s.Id] = vm;
-            vm.Refresh(Monitor, s, LiveSshServers().Contains(s.Id), DateTimeOffset.Now, AlertsOf(s.Id, DateTimeOffset.Now));
+            RefreshOne(vm, s, LiveSshServers().Contains(s.Id), DateTimeOffset.Now);
         }
         return vm;
     }
 
-    /// <summary>Al cerrar la app: suelta las conexiones de «Vigilar».</summary>
+    /// <summary>Al cerrar la app: suelta las conexiones de «Vigilar» y del monitor sin terminal.</summary>
     public void StopMonitor() => Monitor?.Stop();
+
+    /// <summary>Modo demostración: el monitor sin terminal se enciende sin comprobar huellas.</summary>
+    public bool IsDemo { get; init; }
+
+    /// <summary>Aviso suelto (p. ej. «no se pudo contactar»), en una franja que se cierra.</summary>
+    [ObservableProperty] public partial string? Notice { get; set; }
+
+    [RelayCommand] private void DismissNotice() => Notice = null;
+
+    /// <summary>Comprueba la huella sin conectar (pruebas: reemplazable). null = no responde.</summary>
+    public Func<Server, Task<HostKeyStatus?>>? HostKeyProbe { get; set; }
+    /// <summary>Guarda en known_hosts una huella aceptada (pruebas: reemplazable).</summary>
+    public Action<Server, HostKeyStatus>? HostKeyTrust { get; set; }
+
+    private Task<HostKeyStatus?> ProbeHostKey(Server s) =>
+        HostKeyProbe?.Invoke(s) ?? _pool?.Connector.ProbeHostKey(s) ?? Task.FromResult<HostKeyStatus?>(null);
+
+    private void TrustHostKey(Server s, HostKeyStatus status)
+    {
+        if (HostKeyTrust is { } trust) trust(s, status);
+        else _pool?.Connector.TrustHostKey(s, status);
+        _hostKeyKnown.Remove(s.Id);
+    }
+
+    /// <summary>
+    /// Botón 〰: enciende o apaga el monitor sin abrir la terminal (conexión de fondo, lectura cada 5 s).
+    /// Con huella nueva o cambiada pregunta como al abrir la terminal, pero al aceptar enciende el monitor.
+    /// </summary>
+    [RelayCommand]
+    public async Task ToggleQuickMonitor(Server? server)
+    {
+        if (server is null || Monitor is null || server.Ssh is not { } ssh) return;
+        if (Monitor.IsPeeking(server.Id))
+        {
+            Monitor.SetPeek(server.Id, false);
+            _homePeeks.Remove(server.Id);
+            RefreshMonitor(server.Id);
+            return;
+        }
+        if (IsDemo) { PeekOn(server.Id); return; }
+        if (!SshConnector.CanProbeHostKey(server))
+        {
+            Notice = $"{server.Name} se conecta por un bastión: abre la terminal para ver su monitor.";
+            return;
+        }
+        var status = await ProbeHostKey(server);
+        switch (status)
+        {
+            case null:
+                Notice = $"No se pudo contactar al servidor {server.Name} ({server.Host}:{ssh.Port}).";
+                break;
+            case HostKeyStatus.Known:
+                _hostKeyKnown[server.Id] = true;
+                PeekOn(server.Id);
+                break;
+            default:
+                if (Prompts is null || !await Prompts.ConfirmHostKey(server, Server.NormalizeHost(server.Host), ssh.Port, status)) return;
+                try { TrustHostKey(server, status); }
+                catch (Exception e) { Notice = $"No se pudo guardar la clave del servidor: {e.Message}"; return; }
+                PeekOn(server.Id);
+                break;
+        }
+    }
+
+    private void PeekOn(Guid id)
+    {
+        Monitor?.SetPeek(id, true);
+        MonitorTick(); // la primera lectura sale ya, sin esperar al siguiente segundo
+        RefreshMonitor(id);
+    }
+
+    /// <summary>Servidores con el monitor sin terminal encendido (a mano o por Inicio).</summary>
+    public bool IsPeeking(Guid id) => Monitor?.IsPeeking(id) == true;
+
+    /// <summary>Encendido a mano con 〰 (no por Inicio): lleva el icono verde en la lista.</summary>
+    public bool IsManualPeek(Guid id) => IsPeeking(id) && !_homePeeks.Contains(id);
+
+    // Inicio (punto 2): lo que encendió solo, huellas comprobadas en la sesión, y los que no pudo vigilar.
+    private readonly HashSet<Guid> _homePeeks = [];
+    private readonly Dictionary<Guid, bool> _hostKeyKnown = [];
 
     private ServerStatus StatusOf(Server s) => ServerStatus.From(_health.GetValueOrDefault(s.Id),
         sessionOpen: Tabs.Any(t => ServerOf(t) == s.Id && t switch

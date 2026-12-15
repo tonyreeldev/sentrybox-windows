@@ -124,6 +124,51 @@ public sealed class SshConnector(
     }
 
     /// <summary>
+    /// Se puede comprobar la huella sin conectar (como ssh-keyscan en la Mac): no, si va por un bastión.
+    /// </summary>
+    public static bool CanProbeHostKey(Server server) => server.Ssh is { } ssh && string.IsNullOrWhiteSpace(ssh.ProxyJump);
+
+    /// <summary>
+    /// Pide la clave del servidor y la compara con known_hosts, sin autenticarse (se corta tras recibirla).
+    /// null = no se pudo contactar (o va por un bastión).
+    /// </summary>
+    public async Task<HostKeyStatus?> ProbeHostKey(Server server, CancellationToken ct = default)
+    {
+        if (!CanProbeHostKey(server)) return null;
+        var access = server.Ssh!;
+        var host = Server.NormalizeHost(server.Host);
+        var info = new ConnectionInfo(host, access.Port, access.User, new NoneAuthenticationMethod(access.User))
+        {
+            Timeout = TimeSpan.FromSeconds(6),
+        };
+        PreferKnownHostKeyTypes(info, knownHosts.KnownTypes(host, access.Port));
+        using var client = new SshClient(info);
+        HostKeyStatus? status = null;
+        client.HostKeyReceived += (_, e) =>
+        {
+            status = HostKey.FromBlob(e.HostKey) is { } key ? knownHosts.Check(host, access.Port, key) : null;
+            e.CanTrust = false; // solo interesa la clave: no se sigue
+        };
+        try { await client.ConnectAsync(ct); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception) { /* esperado: se cortó a propósito, o no responde */ }
+        return status;
+    }
+
+    /// <summary>Guarda en known_hosts la clave que mostró <see cref="ProbeHostKey"/> (huella aceptada).</summary>
+    public void TrustHostKey(Server server, HostKeyStatus status)
+    {
+        var (key, replacing) = status switch
+        {
+            HostKeyStatus.Unknown u => (u.Received, false),
+            HostKeyStatus.Changed c => (c.Received, true),
+            _ => (null, false),
+        };
+        if (key is null || server.Ssh is null) return;
+        knownHosts.Trust(Server.NormalizeHost(server.Host), server.Ssh.Port, key, replacing);
+    }
+
+    /// <summary>
     /// El salto puede ser otro servidor de la lista (por nombre o dirección, con su autenticación), un alias de
     /// ~/.ssh/config o "usuario@host:puerto" (con el agente).
     /// </summary>

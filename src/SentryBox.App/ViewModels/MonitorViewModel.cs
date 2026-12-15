@@ -74,6 +74,14 @@ public sealed partial class ServerMonitorViewModel(Guid id) : ObservableObject
     /// <summary>Sin terminal abierta: se ofrece «Conectar para ver el monitor».</summary>
     [ObservableProperty] public partial bool ShowConnect { get; private set; } = true;
 
+    /// <summary>Monitor encendido sin terminal (botón 〰), a mano o por Inicio.</summary>
+    [ObservableProperty] public partial bool IsPeeking { get; private set; }
+    /// <summary>Encendido a mano (no por Inicio): icono verde en la lista.</summary>
+    [ObservableProperty] public partial bool ManualPeek { get; set; }
+
+    public string PeekTip => IsPeeking ? "Dejar de ver el monitor" : "Ver el monitor sin abrir la terminal";
+    partial void OnIsPeekingChanged(bool value) => OnPropertyChanged(nameof(PeekTip));
+
     /// <summary>Orden de la tabla de procesos: CPU (false) o RAM (true).</summary>
     [ObservableProperty] public partial bool SortByRam { get; set; }
 
@@ -100,7 +108,8 @@ public sealed partial class ServerMonitorViewModel(Guid id) : ObservableObject
         Stale = stale;
         HasData = latest is not null;
         ErrorText = state.Kind == MonitorStateKind.Error ? $"No se pudo leer el monitor: {state.Message}" : null;
-        ShowConnect = stale && !hasTerminal;
+        IsPeeking = center.IsPeeking(Id);
+        ShowConnect = stale && !hasTerminal && !IsPeeking;
         var age = updated is { } u ? $"actualizado {MonitorFormat.Age(u, now)}" : null;
         StatusLine = state.Kind switch
         {

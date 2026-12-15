@@ -66,4 +66,14 @@ public static class Icons
     public const string OpenInNew = "\uE89E";
     public const string PictureInPicture = "\uE8AA";
     public const string Login = "\uEA77";
+    public const string Airwave = "\uF154";
+    public const string PauseCircle = "\uE1A2";
+    public const string PlayCircle = "\uE1C4";
+    public const string Warning = "\uF083";
+    public const string Notifications = "\uE7F5";
+    public const string CheckCircle = "\uF0BE";
+    public const string ChevronRight = "\uE5CC";
+    public const string ExpandMore = "\uE5CF";
+    public const string Keyboard = "\uE312";
+    public const string Update = "\uE923";
 }
