@@ -60,10 +60,11 @@
       <Setter Property="Fill" Value="{StaticResource Error}" />
     </Style>
 
-    <!-- Tarjetas de servidor: sin el fondo de selección de Fluent; la elegida lleva borde naranja. -->
+    <!-- Lista lateral compacta: sin el fondo de selección de Fluent; la elegida lleva borde naranja. -->
     <Style Selector="ListBox.servers ListBoxItem">
       <Setter Property="Padding" Value="0" />
-      <Setter Property="Margin" Value="0,0,0,8" />
+      <Setter Property="Margin" Value="0,0,0,2" />
+      <Setter Property="MinHeight" Value="0" />
       <Setter Property="Background" Value="Transparent" />
     </Style>
     <Style Selector="ListBox.servers ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
@@ -72,14 +73,85 @@
     <Style Selector="ListBox.servers ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
     </Style>
-    <Style Selector="ListBox.servers ListBoxItem:pointerover Border.card">
-      <Setter Property="BorderBrush" Value="{StaticResource Outline}" />
+    <Style Selector="Border.row">
+      <Setter Property="Padding" Value="8,6" />
+      <Setter Property="MinHeight" Value="34" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Background" Value="Transparent" />
     </Style>
-    <Style Selector="ListBox.servers ListBoxItem:selected Border.card">
+    <Style Selector="ListBox.servers ListBoxItem:pointerover Border.row">
+      <Setter Property="Background" Value="{StaticResource SurfaceContainer}" />
+    </Style>
+    <Style Selector="ListBox.servers ListBoxItem:selected Border.row">
+      <Setter Property="Background" Value="{StaticResource SurfaceHigh}" />
       <Setter Property="BorderBrush" Value="{StaticResource Primary}" />
     </Style>
-    <Style Selector="Border.server">
-      <Setter Property="Padding" Value="12,10" />
+    <Style Selector="Border.row StackPanel.hover">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="ListBox.servers ListBoxItem:pointerover Border.row StackPanel.hover">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="ListBox.servers ListBoxItem:pointerover Border.row StackPanel.rest">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Button.rowbtn">
+      <Setter Property="Padding" Value="6,2" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="Background" Value="{StaticResource SurfaceHigh}" />
+      <Setter Property="BorderBrush" Value="{StaticResource OutlineVariant}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Border.badge">
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="5,1" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.badge > TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource OnSurfaceVariant}" />
+    </Style>
+    <Style Selector="Border.badge.muted > TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource Outline}" />
+    </Style>
+    <Style Selector="Border.badge.danger">
+      <Setter Property="Background" Value="{StaticResource ErrorContainer}" />
+    </Style>
+    <Style Selector="Border.badge.danger > TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource OnErrorContainer}" />
+    </Style>
+    <Style Selector="Border.badge.warning">
+      <Setter Property="Background" Value="#3A2A0C" />
+    </Style>
+    <Style Selector="Border.badge.warning > TextBlock">
+      <Setter Property="Foreground" Value="#FCD34D" />
+    </Style>
+    <Style Selector="Button.groupband">
+      <Setter Property="Padding" Value="8,4" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="Background" Value="{StaticResource SurfaceContainer}" />
+      <Setter Property="Foreground" Value="{StaticResource OnSurfaceVariant}" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Button.groupband.priority">
+      <Setter Property="Background" Value="{StaticResource ErrorContainer}" />
+      <Setter Property="Foreground" Value="{StaticResource OnErrorContainer}" />
+    </Style>
+    <Style Selector="ListBox.segmented">
+      <Setter Property="Background" Value="{StaticResource SurfaceContainer}" />
+      <Setter Property="CornerRadius" Value="7" />
+      <Setter Property="Padding" Value="2" />
+    </Style>
+    <Style Selector="ListBox.segmented ListBoxItem">
+      <Setter Property="Padding" Value="4,4" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="CornerRadius" Value="5" />
+    </Style>
+    <Style Selector="ListBox.segmented ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource SurfaceHighest}" />
     </Style>
 
     <!-- Monitor -->
@@ -223,13 +295,14 @@
     </Border>
 
     <Grid x:Name="Body" Grid.Row="1" ColumnDefinitions="320,*">
-      <!-- ═══ Servidores ═══ -->
+      <!-- ═══ Servidores: lista compacta (Mac 1.0.3, Sidebar.swift) ═══ -->
       <Border x:Name="Sidebar" Grid.Column="0" Background="{StaticResource SurfaceLow}" BorderBrush="{StaticResource OutlineVariant}"
               BorderThickness="0,0,1,0">
-        <DockPanel Margin="16">
-          <StackPanel DockPanel.Dock="Top" Spacing="14">
+        <DockPanel>
+          <!-- Encabezado: Servidores · 23/24 · refrescar · nuevo -->
+          <Border DockPanel.Dock="Top" BorderBrush="{StaticResource OutlineVariant}" BorderThickness="0,0,0,1" Padding="16,10,10,10">
             <DockPanel>
-              <Button DockPanel.Dock="Right" Classes="ghost" ToolTip.Tip="Agregar servidor" Margin="6,0,0,0">
+              <Button DockPanel.Dock="Right" Classes="ghost" ToolTip.Tip="Agregar servidor" Margin="2,0,0,0">
                 <TextBlock Classes="icon" Text="{x:Static app:Icons.Add}" Foreground="{StaticResource Primary}" />
                 <Button.Flyout>
                   <MenuFlyout Placement="BottomEdgeAlignedRight">
@@ -241,89 +314,98 @@
                   </MenuFlyout>
                 </Button.Flyout>
               </Button>
-              <Border DockPanel.Dock="Right" Classes="pill">
-                <TextBlock Text="{Binding SavedLabel}" />
-              </Border>
+              <Button DockPanel.Dock="Right" Classes="ghost" Command="{Binding RefreshCommand}" ToolTip.Tip="Actualizar estado">
+                <TextBlock Classes="icon" FontSize="18" Text="{x:Static app:Icons.Refresh}" Foreground="{StaticResource OnSurfaceVariant}" />
+              </Button>
+              <TextBlock DockPanel.Dock="Right" Classes="mono muted" FontSize="12" Text="{Binding SidebarCount}" VerticalAlignment="Center"
+                         Margin="0,0,4,0" ToolTip.Tip="En línea / registrados" />
               <TextBlock Classes="heading" Text="Servidores" VerticalAlignment="Center" />
             </DockPanel>
+          </Border>
 
-            <DockPanel>
-              <Button DockPanel.Dock="Right" Classes="secondary" Padding="7,5" Margin="8,0,0,0" ToolTip.Tip="Filtrar por tipo y estado"
-                      BorderBrush="{Binding FilterActive, Converter={x:Static vm:Labels.ActiveBorder}}">
-                <TextBlock Classes="icon" Text="{x:Static app:Icons.FilterList}"
-                           Foreground="{Binding FilterActive, Converter={x:Static vm:Labels.ActiveForeground}}" />
-                <Button.Flyout>
-                  <Flyout Placement="BottomEdgeAlignedRight">
-                    <StackPanel Spacing="10" Width="260">
-                      <TextBlock Classes="section" Text="TIPO DE ACCESO" />
-                      <ItemsControl ItemsSource="{Binding Chips}">
-                        <ItemsControl.ItemsPanel>
-                          <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
+          <!-- Buscador + protocolo; estado -->
+          <Border DockPanel.Dock="Top" BorderBrush="{StaticResource OutlineVariant}" BorderThickness="0,0,0,1" Padding="12">
+            <StackPanel Spacing="8">
+              <DockPanel>
+                <Button x:Name="ProtocolButton" DockPanel.Dock="Right" Classes="secondary" Padding="8,5" Margin="6,0,0,0" ToolTip.Tip="Filtrar por tipo de conexión">
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock FontSize="12.5" Text="{Binding ProtocolMenuLabel}" VerticalAlignment="Center" />
+                    <TextBlock Classes="icon" FontSize="16" Text="{x:Static app:Icons.KeyboardArrowDown}" />
+                  </StackPanel>
+                  <Button.Flyout>
+                    <Flyout Placement="BottomEdgeAlignedRight">
+                      <ItemsControl ItemsSource="{Binding Chips}" Width="170">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:FilterChipViewModel">
-                            <ToggleButton Classes="chip" Margin="0,0,6,6" IsChecked="{Binding IsSelected, Mode=OneWay}"
-                                          Command="{Binding SelectCommand}">
-                              <StackPanel Orientation="Horizontal" Spacing="5">
+                            <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Command="{Binding SelectCommand}"
+                                    Click="OnProtocolPicked">
+                              <DockPanel>
+                                <TextBlock DockPanel.Dock="Left" Classes="icon" FontSize="16" Text="{x:Static app:Icons.Check}" Width="22"
+                                           Foreground="{StaticResource Primary}" Opacity="{Binding IsSelected, Converter={x:Static vm:Labels.Shown}}" />
+                                <TextBlock DockPanel.Dock="Right" Classes="mono muted" Text="{Binding Count}" Margin="12,0,0,0" />
                                 <TextBlock Text="{Binding Label}" />
-                                <TextBlock Text="{Binding Count}" Opacity="0.7" />
-                              </StackPanel>
-                            </ToggleButton>
+                              </DockPanel>
+                            </Button>
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
-                      <TextBlock Classes="section" Text="ESTADO" />
-                      <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding StatusOptions}" SelectedItem="{Binding StatusFilter}">
-                        <ComboBox.ItemTemplate>
-                          <DataTemplate x:DataType="core:StatusFilter">
-                            <TextBlock Text="{Binding Converter={x:Static vm:Labels.Status}}" />
-                          </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                      </ComboBox>
-                    </StackPanel>
-                  </Flyout>
-                </Button.Flyout>
-              </Button>
-              <Panel>
-                <TextBox x:Name="SearchBox" PlaceholderText="Buscar alias, IP o grupo" Text="{Binding Search}"
-                         Padding="32,6,10,6" />
-                <TextBlock Classes="icon" Text="{x:Static app:Icons.Search}" Foreground="{StaticResource OnSurfaceVariant}"
-                           HorizontalAlignment="Left" Margin="10,0,0,0" IsHitTestVisible="False" />
-              </Panel>
-            </DockPanel>
-          </StackPanel>
+                    </Flyout>
+                  </Button.Flyout>
+                </Button>
+                <Panel>
+                  <TextBox x:Name="SearchBox" PlaceholderText="Buscar alias o IP…" Text="{Binding Search}" Padding="30,6,10,6" />
+                  <TextBlock Classes="icon" FontSize="16" Text="{x:Static app:Icons.Search}" Foreground="{StaticResource OnSurfaceVariant}"
+                             HorizontalAlignment="Left" VerticalAlignment="Center" Margin="9,0,0,0" IsHitTestVisible="False" />
+                </Panel>
+              </DockPanel>
+              <ListBox Classes="segmented" ItemsSource="{Binding StatusOptions}" SelectedItem="{Binding StatusFilter}">
+                <ListBox.ItemsPanel>
+                  <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="core:StatusFilter">
+                    <TextBlock Text="{Binding Converter={x:Static vm:Labels.StatusShort}}" HorizontalAlignment="Center" FontSize="12.5" />
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </StackPanel>
+          </Border>
 
-          <StackPanel DockPanel.Dock="Bottom" Spacing="10" Margin="0,12,0,0">
+          <StackPanel DockPanel.Dock="Bottom" Spacing="10" Margin="12">
             <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap" Text="{Binding SecretsNotice}"
                        IsVisible="{Binding SecretsNotice, Converter={x:Static ObjectConverters.IsNotNull}}" />
-            <Border BorderBrush="{StaticResource OutlineVariant}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
-              <Button Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OnImport"
-                      ToolTip.Tip="Trae los servidores de tu archivo de configuración SSH (~/.ssh/config y sus Include)">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                  <TextBlock Classes="icon" FontSize="16" Text="{x:Static app:Icons.UploadFile}" Foreground="{StaticResource Primary}" />
-                  <TextBlock Text="Importar servidores SSH" VerticalAlignment="Center" />
-                </StackPanel>
-              </Button>
-            </Border>
+            <Button Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OnImport"
+                    ToolTip.Tip="Trae los servidores de tu archivo de configuración SSH (~/.ssh/config y sus Include)">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Classes="icon" FontSize="16" Text="{x:Static app:Icons.UploadFile}" Foreground="{StaticResource Primary}" />
+                <TextBlock Text="Importar servidores SSH" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
           </StackPanel>
 
-          <Panel Margin="0,14,0,0">
-            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding EmptyMessage}"
+          <Panel Margin="8,6,0,0">
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding EmptyMessage}" Margin="8,6,8,0"
                        IsVisible="{Binding EmptyMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <ListBox Classes="servers" ItemsSource="{Binding Entries}" SelectedItem="{Binding SelectedEntry}"
-                     Background="Transparent" Padding="0,0,10,0" DoubleTapped="OnListDoubleTapped">
+                     Background="Transparent" Padding="0,0,8,0" DoubleTapped="OnListDoubleTapped">
               <ListBox.DataTemplates>
                 <DataTemplate DataType="vm:GroupHeaderViewModel">
-                  <DockPanel Margin="2,6,2,0" IsHitTestVisible="False">
-                    <TextBlock DockPanel.Dock="Right" Classes="section" Text="{Binding Detail}" />
-                    <TextBlock Classes="section" Text="{Binding Title}" />
-                  </DockPanel>
+                  <Button Classes="groupband" Classes.priority="{Binding Priority}" Command="{Binding ToggleCommand}"
+                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Margin="0,6,0,0">
+                    <DockPanel>
+                      <TextBlock DockPanel.Dock="Left" Classes="icon" FontSize="14" Text="{Binding Chevron}" Margin="0,0,4,0" />
+                      <TextBlock DockPanel.Dock="Right" Classes="mono" FontSize="11.5" Text="{Binding Detail}" />
+                      <TextBlock FontSize="11" FontWeight="SemiBold" LetterSpacing="0.4" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                  </Button>
                 </DataTemplate>
                 <DataTemplate DataType="vm:ServerItemViewModel">
-                  <Border Classes="card server">
+                  <Border Classes="row" ToolTip.Tip="{Binding RowTip}">
                     <Border.ContextMenu>
                       <ContextMenu>
                         <MenuItem Header="Abrir terminal" Click="OnCardTerminal" IsEnabled="{Binding HasSsh}" />
+                        <MenuItem Header="Abrir archivos" Click="OnCardFiles" IsEnabled="{Binding HasSsh}" />
+                        <MenuItem Header="{Binding PeekMenuLabel}" Click="OnCardPeek" IsEnabled="{Binding HasSsh}" />
                         <MenuItem Header="Ver pantalla (VNC)" Click="OnCardVnc" IsEnabled="{Binding HasVnc}" />
                         <MenuItem Header="Abrir escritorio remoto (RDP)" Click="OnCardRdp" IsEnabled="{Binding HasRdp}" />
                         <MenuItem Header="Ver detalles" Click="OnCardDetails" />
@@ -333,55 +415,31 @@
                         <MenuItem Header="Eliminar…" Click="OnCardDelete" />
                       </ContextMenu>
                     </Border.ContextMenu>
-                    <StackPanel Spacing="5">
-                      <DockPanel>
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
-                          <Border Classes="tag" IsVisible="{Binding HasVnc}" Background="Transparent" Padding="2,1">
-                            <TextBlock Text="VNC" Foreground="{StaticResource ConnVnc}" />
-                          </Border>
-                          <Border Classes="tag" IsVisible="{Binding HasRdp}" Background="Transparent" Padding="2,1">
-                            <TextBlock Text="RDP" Foreground="{StaticResource ConnRdp}" />
-                          </Border>
-                          <Border Classes="tag" Classes.linux="{Binding IsLinux}">
-                            <TextBlock Text="{Binding OsLabel}" />
+                    <DockPanel>
+                      <Panel DockPanel.Dock="Right" Margin="6,0,0,0">
+                        <StackPanel Classes="rest" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                          <TextBlock Classes="icon" FontSize="14" Text="{x:Static app:Icons.Airwave}" Foreground="{StaticResource TerminalSuccess}"
+                                     IsVisible="{Binding ManualPeek}" ToolTip.Tip="Monitor encendido" VerticalAlignment="Center" />
+                          <Border Classes="badge" Classes.danger="{Binding BadgeDanger}" Classes.warning="{Binding BadgeWarning}"
+                                  Classes.muted="{Binding BadgeMuted}">
+                            <TextBlock Classes="mono" FontSize="11.5" Text="{Binding Badge}" />
                           </Border>
                         </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                          <Ellipse Classes="dot" Classes.online="{Binding IsOnline}" Classes.offline="{Binding IsOffline}" />
-                          <TextBlock Classes="label" Text="{Binding Name}" TextTrimming="CharacterEllipsis" MaxWidth="150" />
+                        <StackPanel Classes="hover" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                          <Button Classes="rowbtn" Click="OnCardPeek" IsVisible="{Binding HasSsh}" ToolTip.Tip="{Binding PeekMenuLabel}">
+                            <TextBlock Classes="icon" FontSize="14" Text="{x:Static app:Icons.Airwave}" />
+                          </Button>
+                          <Button Classes="rowbtn" Click="OnCardConnect" ToolTip.Tip="{Binding ConnectTip}">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                              <TextBlock Classes="icon" FontSize="13" Text="{x:Static app:Icons.Keyboard}" />
+                              <TextBlock FontSize="11.5" FontWeight="SemiBold" Text="Conectar" VerticalAlignment="Center" />
+                            </StackPanel>
+                          </Button>
                         </StackPanel>
-                      </DockPanel>
-                      <DockPanel>
-                        <TextBlock DockPanel.Dock="Right" Classes="icon" FontSize="15" Text="{Binding AuthIcon}"
-                                   Foreground="{StaticResource OnSurfaceVariant}" IsVisible="{Binding HasAuthIcon}"
-                                   ToolTip.Tip="{Binding AuthTip}" />
-                        <TextBlock Classes="mono muted" Text="{Binding AccessLine}" TextTrimming="CharacterEllipsis" />
-                      </DockPanel>
-                      <!-- Monitor: CPU (mini gráfico), RAM y disco más lleno; gris si el dato es viejo -->
-                      <Grid ColumnDefinitions="Auto,Auto,*,Auto,*,Auto" Margin="0,3,0,0"
-                            DataContext="{Binding Monitor}" IsVisible="{Binding HasData, FallbackValue=False}"
-                            ToolTip.Tip="{Binding Tooltip}" x:DataType="vm:ServerMonitorViewModel">
-                        <views:MonitorChart Grid.Column="0" Width="30" Height="18" Values="{Binding CpuRecent}"
-                                            Stroke="{Binding CpuBrush}" Margin="0,0,6,0" />
-                        <StackPanel Grid.Column="1" Classes="metric">
-                          <TextBlock Classes="metricLabel" Text="CPU" />
-                          <TextBlock Classes="metricValue" Text="{Binding CpuText}" Foreground="{Binding CpuBrush}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2" Classes="metric" HorizontalAlignment="Center">
-                          <TextBlock Classes="metricLabel" Text="RAM" />
-                          <TextBlock Classes="metricValue" Text="{Binding RamText}" Foreground="{Binding RamBrush}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="3" Classes="metric">
-                          <TextBlock Classes="metricLabel" Text="DISCO" />
-                          <TextBlock Classes="metricValue" Text="{Binding DiskText}" Foreground="{Binding DiskBrush}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="5" Classes="metric" HorizontalAlignment="Right">
-                          <TextBlock Classes="metricLabel" Text="ENCENDIDO" HorizontalAlignment="Right" />
-                          <TextBlock Classes="metricValue" Text="{Binding UptimeText}" Foreground="{Binding UptimeBrush}"
-                                     HorizontalAlignment="Right" />
-                        </StackPanel>
-                      </Grid>
-                    </StackPanel>
+                      </Panel>
+                      <Ellipse Width="8" Height="8" Fill="{Binding DotBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    </DockPanel>
                   </Border>
                 </DataTemplate>
               </ListBox.DataTemplates>
@@ -408,6 +466,19 @@
             </DataTemplate>
           </ItemsControl.DataTemplates>
         </ItemsControl>
+
+        <Border ZIndex="10" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,20" MaxWidth="720"
+                Background="{StaticResource SurfaceHighest}" BorderBrush="{StaticResource Warning}" BorderThickness="1" CornerRadius="10"
+                Padding="14,10" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Classes="ghost" Command="{Binding DismissNoticeCommand}" Margin="10,0,0,0" ToolTip.Tip="Cerrar">
+              <TextBlock Classes="icon" FontSize="16" Text="{x:Static app:Icons.Close}" />
+            </Button>
+            <TextBlock DockPanel.Dock="Left" Classes="icon" FontSize="18" Text="{x:Static app:Icons.Warning}" Foreground="{StaticResource Warning}"
+                       Margin="0,0,10,0" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          </DockPanel>
+        </Border>
 
         <Panel Margin="28,24" IsVisible="{Binding ShowingDetail}">
           <!-- ═══ Inicio: sin servidor elegido (panel de la flota) ═══ -->
@@ -530,7 +601,7 @@
                 <TextBlock Foreground="{StaticResource Warning}" TextWrapping="Wrap" Text="{Binding ErrorText}"
                            IsVisible="{Binding ErrorText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !HasData}"
-                           Text="El monitor lee CPU, RAM, discos y procesos por la conexión abierta con el servidor (terminal). No abre conexiones por su cuenta, salvo en los servidores vigilados." />
+                           Text="El monitor lee CPU, RAM, discos y procesos por la conexión abierta con el servidor (terminal), o por una conexión de fondo con «Ver el monitor sin terminal» y en los servidores vigilados." />
 
                 <StackPanel Spacing="16" IsVisible="{Binding HasData}" Classes.stale="{Binding Stale}">
                   <Grid ColumnDefinitions="*,16,*">
@@ -611,11 +682,28 @@
                   <SelectableTextBlock Classes="muted" FontSize="12" Text="{Binding SystemLine}" TextWrapping="Wrap" />
                 </StackPanel>
 
-                <Button Classes="secondary" HorizontalAlignment="Left" IsVisible="{Binding ShowConnect}"
-                        Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).OpenTerminalCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding ShowConnect}">
+                  <Button Classes="secondary" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).ToggleQuickMonitorCommand}"
+                          CommandParameter="{Binding $parent[Window].((vm:MainViewModel)DataContext).Selected.Server}"
+                          ToolTip.Tip="Conexión de fondo, sin abrir la terminal: lee cada 5 s hasta que la apagues o cierres la app">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <TextBlock Classes="icon" Text="{x:Static app:Icons.Airwave}" Foreground="{StaticResource TerminalSuccess}" />
+                      <TextBlock Text="Ver el monitor sin terminal" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+                  <Button Classes="secondary" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).OpenTerminalCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <TextBlock Classes="icon" Text="{x:Static app:Icons.Terminal}" />
+                      <TextBlock Text="Abrir terminal" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+                </StackPanel>
+                <Button Classes="secondary" HorizontalAlignment="Left" IsVisible="{Binding IsPeeking}"
+                        Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).ToggleQuickMonitorCommand}"
+                        CommandParameter="{Binding $parent[Window].((vm:MainViewModel)DataContext).Selected.Server}">
                   <StackPanel Orientation="Horizontal" Spacing="6">
-                    <TextBlock Classes="icon" Text="{x:Static app:Icons.Terminal}" />
-                    <TextBlock Text="Conectar para ver el monitor" VerticalAlignment="Center" />
+                    <TextBlock Classes="icon" Text="{x:Static app:Icons.Airwave}" />
+                    <TextBlock Text="Dejar de ver el monitor" VerticalAlignment="Center" />
                   </StackPanel>
                 </Button>
               </StackPanel>

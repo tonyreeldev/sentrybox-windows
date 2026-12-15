@@ -71,11 +71,26 @@ public sealed class MainViewModelTests : IDisposable
     public void LoadsGroupedWithCounts()
     {
         var vm = Make(Prod, Desk, Nas);
-        Assert.Equal(["Clientes", "Oficina", "Sin grupo"], Headers(vm));
+        Assert.Equal(["CLIENTES", "OFICINA", "SIN GRUPO"], Headers(vm));
+        Assert.Equal("0/3", vm.SidebarCount);
+        Assert.Equal("Proto: Todos", vm.ProtocolMenuLabel);
         Assert.Equal(["Servidor 30", "app-prod", "nas"], Names(vm));
         Assert.Equal([3, 2, 1, 1], vm.Chips.Select(c => c.Count));
         Assert.Equal(["Todos", "SSH", "VNC", "RDP"], vm.Chips.Select(c => c.Label));
         Assert.Equal("3 servidores", vm.Summary);
+    }
+
+    [Fact]
+    public void GroupsCollapseAndProtocolMenuLabel()
+    {
+        var vm = Make(Prod, Desk, Nas);
+        vm.Entries.OfType<GroupHeaderViewModel>().First(h => h.Title == "OFICINA").ToggleCommand.Execute(null);
+        Assert.DoesNotContain("app-prod", Names(vm));
+        Assert.True(vm.Entries.OfType<GroupHeaderViewModel>().First(h => h.Title == "OFICINA").Collapsed);
+        vm.Entries.OfType<GroupHeaderViewModel>().First(h => h.Title == "OFICINA").ToggleCommand.Execute(null);
+        Assert.Contains("app-prod", Names(vm));
+        vm.ProtocolFilter = ProtocolFilter.Ssh;
+        Assert.Equal("SSH (2)", vm.ProtocolMenuLabel);
     }
 
     [Fact]
@@ -98,7 +113,7 @@ public sealed class MainViewModelTests : IDisposable
         vm.Search = "zzz";
         Assert.Empty(vm.Entries);
         Assert.Equal("Ningún servidor coincide con la búsqueda o los filtros.", vm.EmptyMessage);
-        Assert.Equal("Todavía no hay servidores. Agrega uno con «Nuevo».", Make().EmptyMessage);
+        Assert.Equal("Todavía no hay servidores. Agrega uno con «+».", Make().EmptyMessage);
     }
 
     [Fact]
@@ -111,10 +126,18 @@ public sealed class MainViewModelTests : IDisposable
         var prod = vm.Entries.OfType<ServerItemViewModel>().Single(i => i.Name == "app-prod");
         Assert.True(prod.IsOnline);
         Assert.StartsWith("En línea", prod.StatusLabel);
+        // Los que no responden van primero en «SIN CONEXIÓN», sacados de su grupo, con la etiqueta «Sin señal».
+        await vm.RefreshHealthAsync();
+        Assert.Equal(["SIN CONEXIÓN", "OFICINA"], Headers(vm));
+        Assert.Equal(["nas", "Servidor 30", "app-prod"], Names(vm));
+        Assert.Equal("Sin señal", vm.Entries.OfType<ServerItemViewModel>().First().Badge);
+        Assert.True(vm.Entries.OfType<ServerItemViewModel>().First().BadgeDanger);
+        Assert.Equal("1/3", vm.SidebarCount);
         vm.StatusFilter = StatusFilter.Offline;
-        Assert.Equal(["Servidor 30", "nas"], Names(vm));
+        Assert.Equal(["nas", "Servidor 30"], Names(vm));
         vm.StatusFilter = StatusFilter.Online;
         Assert.Equal(["app-prod"], Names(vm));
+        Assert.Equal(["OFICINA"], Headers(vm)); // con «En línea» no hay grupo «SIN CONEXIÓN»
         Assert.Equal("3 servidores · 1 en línea", vm.Summary);
     }
 

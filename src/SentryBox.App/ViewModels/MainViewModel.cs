@@ -126,6 +126,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         foreach (var c in Chips) c.IsSelected = c.Filter == value;
         Rebuild();
+        OnPropertyChanged(nameof(ProtocolMenuLabel));
     }
 
     /// <summary>Lo elegido en la lista; los encabezados de grupo no se pueden elegir.</summary>
@@ -185,6 +186,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (Monitor is null) return;
         var live = LiveSshServers();
         Monitor.Tick(_catalog.Servers, live, DateTimeOffset.Now);
+        UpdateBadges();
         // Inicio a la vista: cifras, orden y «hace X s» cada 5 s.
         if (_homeVisible && ++_homeTicks % 5 == 0) RefreshHome();
         Alerts?.Prune(WatchedServers.Select(s => s.Id).ToHashSet());
@@ -675,37 +677,97 @@ public sealed partial class MainViewModel : ObservableObject
         RefreshHome();
     }
 
+    /// <summary>Grupos plegados de la lista lateral (dura la sesión).</summary>
+    private readonly HashSet<string> _collapsed = [];
+
+    public const string OfflineGroup = "SIN CONEXIÓN";
+
+    public void ToggleGroup(string key)
+    {
+        if (!_collapsed.Remove(key)) _collapsed.Add(key);
+        Rebuild();
+    }
+
+    /// <summary>«23/24»: en línea / registrados.</summary>
+    [ObservableProperty] public partial string SidebarCount { get; private set; } = "0/0";
+
+    /// <summary>Texto del menú de protocolo: «Proto: Todos» o «SSH (24)».</summary>
+    public string ProtocolMenuLabel => ProtocolFilter == ProtocolFilter.All
+        ? "Proto: Todos" : $"{ProtocolFilter.Label()} ({ServerFilter.Count(_catalog.Servers, ProtocolFilter)})";
+
     private void Rebuild()
     {
         var all = _catalog.Servers;
         var groups = ServerFilter.Apply(all, Search, ProtocolFilter, StatusFilter, StatusOf);
         Entries.Clear();
         ServerItemViewModel? selected = null;
-        foreach (var g in groups)
+        void AddServers(IEnumerable<Server> servers)
         {
-            Entries.Add(new GroupHeaderViewModel(g.Group, g.Servers.Count, g.Servers.Count(s => StatusOf(s).IsOnline)));
-            foreach (var s in g.Servers)
+            foreach (var s in servers)
             {
-                var item = new ServerItemViewModel(s, StatusOf(s), MonitorOf(s), _catalog.Secrets, _reveal);
+                var item = Item(s);
                 if (s.Id == _selectedId) selected = item;
                 Entries.Add(item);
             }
         }
+        // Primero «SIN CONEXIÓN» (los que no responden, sacados de su grupo); con el filtro «En línea» no sale.
+        var offline = groups.SelectMany(g => g.Servers).Where(s => StatusOf(s) == ServerStatus.Offline)
+            .OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        if (offline.Count > 0)
+        {
+            var collapsed = _collapsed.Contains(OfflineGroup);
+            Entries.Add(new GroupHeaderViewModel(OfflineGroup, $"{offline.Count}", OfflineGroup, priority: true, collapsed, this));
+            if (!collapsed) AddServers(offline);
+        }
+        var offlineIds = offline.Select(s => s.Id).ToHashSet();
+        foreach (var g in groups)
+        {
+            var rest = g.Servers.Where(s => !offlineIds.Contains(s.Id)).ToList();
+            if (rest.Count == 0) continue;
+            var key = "g:" + g.Group;
+            var collapsed = _collapsed.Contains(key);
+            Entries.Add(new GroupHeaderViewModel(g.Group.ToUpper(System.Globalization.CultureInfo.CurrentCulture),
+                $"{rest.Count(s => StatusOf(s).IsOnline)}/{rest.Count}", key, priority: false, collapsed, this));
+            if (!collapsed) AddServers(rest);
+        }
         // La selección se mantiene aunque el filtro la oculte; desaparece si se borró el servidor.
         var stillThere = _selectedId is { } id ? _catalog.Find(id) : null;
-        Selected = selected ?? (stillThere is null ? null : new ServerItemViewModel(stillThere, StatusOf(stillThere), MonitorOf(stillThere), _catalog.Secrets, _reveal));
+        Selected = selected ?? (stillThere is null ? null : Item(stillThere));
         if (stillThere is null) _selectedId = null;
         OnPropertyChanged(nameof(SelectedEntry));
 
         foreach (var c in Chips) c.Count = ServerFilter.Count(all, c.Filter);
         OnPropertyChanged(nameof(SavedLabel));
         OnPropertyChanged(nameof(FilterActive));
+        OnPropertyChanged(nameof(ProtocolMenuLabel));
         var online = all.Count(s => StatusOf(s).IsOnline);
+        SidebarCount = $"{online}/{all.Count}";
         Summary = (all.Count == 1 ? "1 servidor" : $"{all.Count} servidores") + (online > 0 ? $" · {online} en línea" : "");
         EmptyMessage = Entries.Count > 0 ? null
-            : all.Count == 0 ? "Todavía no hay servidores. Agrega uno con «Nuevo»."
+            : all.Count == 0 ? "Todavía no hay servidores. Agrega uno con «+»."
             : "Ningún servidor coincide con la búsqueda o los filtros.";
         RefreshHome();
+    }
+
+    private ServerItemViewModel Item(Server s)
+    {
+        var item = new ServerItemViewModel(s, StatusOf(s), MonitorOf(s), _catalog.Secrets, _reveal);
+        UpdateBadge(item);
+        return item;
+    }
+
+    /// <summary>Etiqueta de la fila: «Sin señal», el aviso más grave, «Sin monitor» o la latencia.</summary>
+    private void UpdateBadge(ServerItemViewModel item)
+    {
+        var s = _catalog.Find(item.Server.Id) ?? item.Server;
+        var failed = s.Ssh is not null && Monitor?.State(s.Id).Kind == Core.Monitor.MonitorStateKind.Error;
+        item.SetBadge(Core.Monitor.SidebarBadge.Of(StatusOf(s), IssuesOf(s), failed), IsManualPeek(s.Id));
+    }
+
+    /// <summary>Cada segundo (con el monitor): las etiquetas siguen a las lecturas sin rehacer la lista.</summary>
+    private void UpdateBadges()
+    {
+        foreach (var item in Entries.OfType<ServerItemViewModel>()) UpdateBadge(item);
     }
 
     /// <summary>Prueba todos los servidores a la vez (cada 30 s desde la ventana).</summary>
@@ -805,15 +867,55 @@ public sealed partial class FilterChipViewModel(ProtocolFilter filter, MainViewM
     }
 }
 
-public sealed class GroupHeaderViewModel(string title, int count, int online)
+/// <summary>Encabezado de grupo de la lista lateral (franja plegable); «SIN CONEXIÓN» en rojo.</summary>
+public sealed class GroupHeaderViewModel(string title, string detail, string key, bool priority, bool collapsed, MainViewModel owner)
 {
     public string Title { get; } = title;
-    public string Detail { get; } = online > 0 ? $"{online}/{count}" : $"{count}";
+    public string Detail { get; } = detail;
+    public bool Priority { get; } = priority;
+    public bool Collapsed { get; } = collapsed;
+    public string Chevron => Collapsed ? Icons.ChevronRight : Icons.ExpandMore;
+    public IRelayCommand ToggleCommand { get; } = new RelayCommand(() => owner.ToggleGroup(key));
 }
 
-public sealed class ServerItemViewModel(Server server, ServerStatus status, ServerMonitorViewModel? monitor = null,
-    ISecretStore? secrets = null, SecretReveal? reveal = null)
+public sealed partial class ServerItemViewModel(Server server, ServerStatus status, ServerMonitorViewModel? monitor = null,
+    ISecretStore? secrets = null, SecretReveal? reveal = null) : ObservableObject
 {
+    /// <summary>Etiqueta de la derecha («24 ms», «Disco 94%», «Sin señal», «Sin monitor», «…»).</summary>
+    [ObservableProperty] public partial string Badge { get; private set; } = "…";
+    [ObservableProperty] public partial bool BadgeDanger { get; private set; }
+    [ObservableProperty] public partial bool BadgeWarning { get; private set; }
+    [ObservableProperty] public partial bool BadgeMuted { get; private set; }
+    [ObservableProperty] public partial Avalonia.Media.IBrush DotBrush { get; private set; } = Gray;
+    /// <summary>Monitor encendido a mano con 〰: icono verde junto a la etiqueta.</summary>
+    [ObservableProperty] public partial bool ManualPeek { get; private set; }
+
+    private static readonly Avalonia.Media.IBrush Gray = Avalonia.Media.Brush.Parse("#5A6175");
+    private static readonly Avalonia.Media.IBrush Green = Avalonia.Media.Brush.Parse("#22C55E");
+
+    public void SetBadge(Core.Monitor.SidebarBadge badge, bool manualPeek)
+    {
+        Badge = badge.Text;
+        BadgeDanger = badge.Tone == Core.Monitor.BadgeTone.Danger;
+        BadgeWarning = badge.Tone == Core.Monitor.BadgeTone.Warning;
+        BadgeMuted = badge.Tone == Core.Monitor.BadgeTone.Muted;
+        DotBrush = badge.Tone switch
+        {
+            Core.Monitor.BadgeTone.Danger => MonitorColors.Critical,
+            Core.Monitor.BadgeTone.Warning => MonitorColors.Warning,
+            Core.Monitor.BadgeTone.Muted => Gray,
+            _ => Green,
+        };
+        ManualPeek = manualPeek;
+    }
+
+    public string PeekMenuLabel => Monitor?.IsPeeking == true ? "Dejar de ver el monitor" : "Ver el monitor";
+
+    /// <summary>Al pasar el ratón por la fila: acceso y estado.</summary>
+    public string RowTip => $"{AccessLine} · {StatusLabel}";
+
+    public string ConnectTip => HasSsh ? "Abrir terminal SSH" : HasVnc ? "Abrir pantalla remota" : "Abrir escritorio remoto";
+
     public Server Server { get; } = server;
     /// <summary>Monitor del servidor (solo con SSH).</summary>
     public ServerMonitorViewModel? Monitor { get; } = monitor;

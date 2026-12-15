@@ -30,6 +30,12 @@ public static class Labels
     public static readonly IValueConverter WarningOrMuted = new FuncValueConverter<bool, Avalonia.Media.IBrush>(on => on ? WarningBrush : MutedBrush);
     public static readonly IValueConverter WarningOrPlain = new FuncValueConverter<bool, Avalonia.Media.IBrush>(on => on ? WarningBrush : PlainBrush);
 
+    /// <summary>Selector de estado de la lista: «Todos · En línea · Sin señal».</summary>
+    public static readonly IValueConverter StatusShort = new FuncValueConverter<StatusFilter, string>(f => f.Label());
+
+    /// <summary>Visto bueno del menú: visible (1) o hueco (0).</summary>
+    public static readonly IValueConverter Shown = new FuncValueConverter<bool, double>(on => on ? 1 : 0);
+
     public static readonly IValueConverter Os =
         new FuncValueConverter<ServerOS, string>(o => o == ServerOS.Windows ? "Windows" : "Linux");
 

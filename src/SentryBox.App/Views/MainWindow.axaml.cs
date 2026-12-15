@@ -83,6 +83,29 @@ public partial class MainWindow : Window, IImmersiveHost
         if (CardOf(sender) is { } item) Vm.OpenTerminalFor(item);
     }
 
+    private void OnCardFiles(object? sender, RoutedEventArgs e)
+    {
+        if (CardOf(sender) is { } item) Vm.OpenFilesFor(item.Server);
+    }
+
+    private void OnCardPeek(object? sender, RoutedEventArgs e)
+    {
+        if (CardOf(sender) is { } item) _ = Vm.ToggleQuickMonitor(item.Server);
+        e.Handled = true;
+    }
+
+    private void OnCardConnect(object? sender, RoutedEventArgs e)
+    {
+        if (CardOf(sender) is { } item) Vm.GoToServer(item.Server, connect: true);
+        e.Handled = true;
+    }
+
+    /// <summary>Menú de protocolo: al elegir, se cierra.</summary>
+    private void OnProtocolPicked(object? sender, RoutedEventArgs e)
+    {
+        ProtocolButton.Flyout?.Hide();
+    }
+
     private void OnCardDetails(object? sender, RoutedEventArgs e)
     {
         if (CardOf(sender) is { } item) Vm.ShowDetails(item);

@@ -17,7 +17,7 @@ public static class ServerFilter
     public static string Label(this StatusFilter f) => f switch
     {
         StatusFilter.Online => "En línea",
-        StatusFilter.Offline => "Sin conexión",
+        StatusFilter.Offline => "Sin señal",
         _ => "Todos",
     };
 
