@@ -153,7 +153,7 @@ public sealed partial class ServerMonitorViewModel(Guid id) : ObservableObject
             : $"{latest.Cores} núcleos";
         RamDetail = $"{MonitorFormat.Bytes(latest.MemUsed)} de {MonitorFormat.Bytes(latest.MemTotal)}" +
                     (latest.SwapPercent is { } sw ? $" · swap {MonitorFormat.Percent(sw)}" : "");
-        Disks = [.. latest.Disks.Select(d => new DiskRow(d.Name, Math.Min(100, d.Percent), MonitorFormat.Percent(d.Percent),
+        Disks = [.. latest.DisksForDisplay.Select(d => new DiskRow(d.Name, Math.Min(100, d.Percent), MonitorFormat.Percent(d.Percent),
             MonitorColors.Of(MetricKind.Disk, d.Percent, stale), $"{MonitorFormat.Bytes(d.Free)} libres de {MonitorFormat.Bytes(d.Total)}"))];
         Processes = Rows(latest);
         ProcessesApproximate = latest.ProcessesApproximate;

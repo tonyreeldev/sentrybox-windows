@@ -8,6 +8,14 @@ public sealed record DiskUsage(string Name, long Total, long Used)
 {
     public double Percent => Total > 0 ? (double)Used / Total * 100 : 0;
     public long Free => Math.Max(0, Total - Used);
+
+    /// <summary>
+    /// Por debajo de 1 GiB es una partición de sistema (en un QNAP /mnt/ext, /mnt/HDA_ROOT, /mnt/boot_config):
+    /// casi siempre llena y sin cambios, así que no cuenta para el «disco más lleno» si hay volúmenes grandes.
+    /// </summary>
+    public const long SystemPartitionLimit = 1L << 30;
+
+    public bool IsSystemPartition => Total < SystemPartitionLimit;
 }
 
 public sealed record ProcessUsage(int Pid, string Name, double CpuPercent, long Memory);
@@ -19,7 +27,12 @@ public sealed record MonitorSample(
     IReadOnlyList<ProcessUsage> Processes, bool ProcessesApproximate)
 {
     public double MemPercent => MemTotal > 0 ? (double)MemUsed / MemTotal * 100 : 0;
-    public DiskUsage? FullestDisk => Disks.Count == 0 ? null : Disks.MaxBy(d => d.Percent);
+    /// <summary>El volumen más lleno; las particiones de sistema pequeñas solo cuentan si no hay otro.</summary>
+    public DiskUsage? FullestDisk =>
+        Disks.Where(d => !d.IsSystemPartition).MaxBy(d => d.Percent) ?? Disks.MaxBy(d => d.Percent);
+
+    /// <summary>Los discos para mostrar: primero los volúmenes, al final las particiones de sistema pequeñas.</summary>
+    public IEnumerable<DiskUsage> DisksForDisplay => Disks.Where(d => !d.IsSystemPartition).Concat(Disks.Where(d => d.IsSystemPartition));
 }
 
 public enum MonitorErrorKind { NoConnection, TimedOut, Failed, BadOutput }
@@ -58,7 +71,14 @@ public static class LinuxMonitor
                     var f = value.Split('\t', 4);
                     if (f.Length != 4 || MonitorNumber.Parse(f[0]) is null || MonitorNumber.Parse(f[1]) is not { } u ||
                         MonitorNumber.Parse(f[2]) is not { } a || disks.Any(d => d.Name == f[3])) continue;
-                    disks.Add(new DiskUsage(f[3], (long)(u + a) * 1024, (long)u * 1024));
+                    // /sys y /proc son sistemas virtuales (en un QNAP cgroup_root en /sys/fs/cgroup), no discos.
+                    if (f[3].StartsWith("/sys/", StringComparison.Ordinal) || f[3].StartsWith("/proc/", StringComparison.Ordinal)) continue;
+                    var disk = new DiskUsage(f[3], (long)(u + a) * 1024, (long)u * 1024);
+                    // Un montaje dentro de otro con el mismo tamaño y uso es el mismo volumen visto otra vez
+                    // (en un QNAP hds_graphic u overlay dentro de /share/CACHEDEV1_DATA): se cuenta una vez.
+                    if (disks.Any(d => d.Total == disk.Total && d.Used == disk.Used &&
+                                       disk.Name.StartsWith(d.Name.TrimEnd('/') + "/", StringComparison.Ordinal))) continue;
+                    disks.Add(disk);
                     break;
                 }
                 case "proc":

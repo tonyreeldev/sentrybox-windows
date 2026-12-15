@@ -38,6 +38,30 @@ public class MonitorParseTests
         Assert.Equal("/", s.FullestDisk?.Name);
     }
 
+    /// <summary>
+    /// Un NAS QNAP (BusyBox, df sin -x): particiones de sistema pequeñas casi llenas y el volumen de datos
+    /// repetido por montajes internos. El «disco más lleno» tiene que ser el volumen de datos.
+    /// </summary>
+    [Fact]
+    public void QnapUsesDataVolumeNotSystemPartitions()
+    {
+        var qnap = Ubuntu
+            .Replace("disk=50620216\t46100000\t4520216\t/\ndisk=515010816\t206004326\t309006490\t/data\n",
+                "disk=7931\t46\t7885\t/mnt/boot_config\n" +
+                "disk=505300\t210952\t294348\t/mnt/HDA_ROOT\n" +
+                "disk=3960420\t0\t3960420\t/sys/fs/cgroup\n" +
+                "disk=38719148064\t24511102252\t14207505140\t/share/CACHEDEV1_DATA\n" +
+                "disk=426660\t395396\t31264\t/mnt/ext\n" +
+                "disk=38719148064\t24511102252\t14207505140\t/share/CACHEDEV1_DATA/.qpkg/HD_Station/usr\n");
+        var s = LinuxMonitor.Parse(qnap, Now);
+        Assert.Equal(["/mnt/boot_config", "/mnt/HDA_ROOT", "/share/CACHEDEV1_DATA", "/mnt/ext"], s.Disks.Select(d => d.Name));
+        Assert.Equal("/share/CACHEDEV1_DATA", s.FullestDisk?.Name);
+        Assert.InRange(s.FullestDisk!.Percent, 63, 64);
+        Assert.Equal("/share/CACHEDEV1_DATA", s.DisksForDisplay.First().Name);
+        // Solo particiones pequeñas: cuenta la más llena.
+        Assert.Equal("/mnt/ext", LinuxMonitor.Parse(string.Join('\n', qnap.Split('\n').Where(l => !l.Contains("CACHEDEV1_DATA"))), Now).FullestDisk?.Name);
+    }
+
     [Fact]
     public void LinuxEdgeCases()
     {

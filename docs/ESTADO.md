@@ -252,4 +252,15 @@ Lo de `docs/PARA-WINDOWS.md`, los cuatro puntos:
    - Probado 15/12 con canal local: 0.3.0 firmada detecta 0.3.1 firmada (píldora «SentryBox 0.3.1 lista»); 0.3.1 sin
      firma se rechaza y se borra; el proceso de cierre espera, instala en silencio y vuelve a abrir la app.
 
-Pruebas: Core 305, App 74. Falta: prueba en vivo del usuario con servidores reales y publicar v0.3.0 (con su OK).
+Pruebas: Core 305, App 77. **Publicada como v0.3.0 el 15/12/2026.**
+
+## v0.3.1: disco más lleno bien leído en NAS (15/12/2026, TR-DEV-WK)
+
+En un QNAP (BusyBox, `df` sin `-x`) el «disco más lleno» era `/mnt/ext`, partición de sistema de 426 MB al 93 % que
+no cambia: al liberar espacio en el volumen de datos no se veía. Ahora:
+- El disco más lleno (Inicio, lista, avisos) no cuenta particiones de menos de 1 GiB si hay volúmenes más grandes.
+- Un montaje dentro de otro con el mismo tamaño y uso (en el QNAP `HD_Station/usr`) es el mismo volumen: se cuenta una vez.
+- `/sys/…` y `/proc/…` no son discos (en el QNAP `cgroup_root`).
+- El detalle sigue mostrando todo, con los volúmenes primero y las particiones de sistema al final.
+
+Pruebas: Core 306, App 77. Pendiente llevarlo a la Mac (mismo script y misma lógica).
