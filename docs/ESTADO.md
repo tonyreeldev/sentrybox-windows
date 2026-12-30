@@ -264,3 +264,15 @@ no cambia: al liberar espacio en el volumen de datos no se veía. Ahora:
 - El detalle sigue mostrando todo, con los volúmenes primero y las particiones de sistema al final.
 
 Pruebas: Core 306, App 77. Pendiente llevarlo a la Mac (mismo script y misma lógica).
+
+## v0.3.2: atajos de Windows solo en el servidor (30/12/2026, TR-DEV-WK) — rama `v0.3.2`
+
+Con la pantalla VNC a pantalla completa, Windows+R se abría en el servidor y también en el equipo local. Ahora
+`Views/KeyboardCapture.cs` (gancho WH_KEYBOARD_LL en su propio hilo) le quita a Windows la tecla Windows y todo lo que se
+pulse con ella, Alt+Tab, Alt+Esc, Alt+F4, Alt+Espacio y Ctrl+Esc, y `VncScreen` las envía al servidor.
+- Solo a pantalla completa (F11) o con la ventana propia de VNC maximizada, conectada, con el foco y delante. En la
+  ventana principal maximizada los atajos siguen siendo locales. F11 sale siempre.
+- Ctrl+Alt+Supr no se puede capturar (botón de la barra). Windows+L: por confirmar.
+- Al bloquear el equipo, UAC o perder el foco se sueltan todas las teclas.
+
+Pruebas: Core 306, App 88. Probado en vivo por el usuario. **Publicada como v0.3.2 el 30/12/2026.**

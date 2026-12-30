@@ -47,6 +47,7 @@ public sealed class VncScreen : Control
             if (value == _holds) return;
             _holds = value;
             Attach(value ? DataContext as VncTabViewModel : null);
+            UpdateCapture();
         }
     }
 
@@ -76,6 +77,7 @@ public sealed class VncScreen : Control
     {
         if (e.PropertyName is nameof(VncTabViewModel.Scale)) InvalidateMeasure();
         if (e.PropertyName is nameof(VncTabViewModel.State) && _vm?.IsLive == false) ReleaseAll();
+        if (e.PropertyName is nameof(VncTabViewModel.State)) UpdateCapture();
     }
 
     // Dibujo
@@ -186,13 +188,93 @@ public sealed class VncScreen : Control
     protected override async void OnGotFocus(FocusChangedEventArgs e)
     {
         base.OnGotFocus(e);
+        UpdateCapture();
         _vm?.SendLocalClipboard(await LocalClipboard());
     }
 
     protected override void OnLostFocus(FocusChangedEventArgs e)
     {
         base.OnLostFocus(e);
+        UpdateCapture();
         ReleaseAll();
+    }
+
+    // Captura de teclas del sistema (Windows+R, Alt+Tab…): solo con la pantalla remota ocupando el monitor
+
+    private Window? _window;
+    private KeyboardCapture? _capture;
+    private readonly Dictionary<int, uint> _captured = [];
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _window = TopLevel.GetTopLevel(this) as Window;
+        if (_window is not null) _window.PropertyChanged += OnWindowProperty;
+        UpdateCapture();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        if (_window is not null) _window.PropertyChanged -= OnWindowProperty;
+        _window = null;
+        UpdateCapture();
+    }
+
+    private void OnWindowProperty(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == Window.WindowStateProperty || e.Property == WindowBase.IsActiveProperty) UpdateCapture();
+    }
+
+    /// <summary>Pantalla completa, o la ventana propia de VNC maximizada. En la ventana principal maximizada no: Alt+Tab sigue siendo local.</summary>
+    internal static bool ShouldCapture(bool live, bool focused, bool active, WindowState state, bool ownWindow) =>
+        live && focused && active && (state == WindowState.FullScreen || ownWindow && state == WindowState.Maximized);
+
+    private void UpdateCapture()
+    {
+        var on = OperatingSystem.IsWindows() && _holds && _window is { } w
+            && ShouldCapture(_vm?.IsLive == true, IsFocused, w.IsActive, w.WindowState, w is VncWindow);
+        if (on == _capture is not null) return;
+        if (!on)
+        {
+            _capture!.Dispose();
+            _capture = null;
+            ReleaseAll();
+            return;
+        }
+        if (_window!.TryGetPlatformHandle()?.Handle is not { } handle) return;
+        // Prioridad de envío: las teclas capturadas llegan antes que las normales pulsadas después.
+        KeyboardCapture? mine = null;
+        mine = new KeyboardCapture(handle,
+            k => Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (_capture == mine) OnCaptured(k); }, Avalonia.Threading.DispatcherPriority.Send),
+            () => Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (_capture == mine) ReleaseAll(); }, Avalonia.Threading.DispatcherPriority.Send));
+        _capture = mine;
+    }
+
+    private void OnCaptured(CapturedKey k)
+    {
+        if (_vm is null) return;
+        if (!k.Down)
+        {
+            if (!_captured.Remove(k.Vk, out var up)) return;
+            _pressed.Up(up);
+            _vm.SendKey(up, false);
+            return;
+        }
+        // Alt de Alt+Tab viaja por el camino normal: si aún no se envió, va primero.
+        foreach (var m in k.HeldModifiers)
+            if (Vk.ToKey(m) is { } mk && KeyMap.Special(mk) is { } ms && _keySyms.TryAdd(Vk.ModifierKey(m), ms))
+            {
+                _pressed.Down(ms);
+                _vm.SendKey(ms, true);
+            }
+        uint sym;
+        if (Vk.ToKey(k.Vk) is { } key && KeyMap.Special(key) is { } special) sym = special;
+        else if (KeyboardCapture.CharacterOf(k.Vk) is { } c) sym = Keysym.ForCharacter(c);
+        else return;
+        _captured[k.Vk] = sym;
+        _pressed.Down(sym);
+        _vm.SendKey(sym, true);
     }
 
     /// <summary>Suelta todas las teclas y botones enviados como «abajo» (evita teclas pegadas en el servidor).</summary>
@@ -200,6 +282,7 @@ public sealed class VncScreen : Control
     {
         foreach (var k in _pressed.ReleaseAll()) _vm?.SendKey(k, false);
         _keySyms.Clear();
+        _captured.Clear();
         if (_buttons != 0 && _lastPoint is { } p)
         {
             _buttons = 0;

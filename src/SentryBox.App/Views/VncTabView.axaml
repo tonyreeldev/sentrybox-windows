@@ -70,7 +70,7 @@
                     ToolTip.Tip="Escribir el portapapeles como texto (para pantallas de inicio de sesión o servidores sin portapapeles)">
               <TextBlock Classes="icon" FontSize="16" Text="{x:Static app:Icons.ContentPaste}" />
             </Button>
-            <Button Classes="tool" Click="OnFullScreen" ToolTip.Tip="Pantalla completa (F11)">
+            <Button Classes="tool" Click="OnFullScreen" ToolTip.Tip="Pantalla completa (F11): Windows+R, Alt+Tab y demás atajos van solo al servidor">
               <TextBlock Classes="icon" FontSize="16" Text="{x:Static app:Icons.Fullscreen}" />
             </Button>
             <Button x:Name="PopOutButton" Classes="tool" Click="OnPopOut"
@@ -99,7 +99,7 @@
         <!-- En pantalla completa: botón para salir, arriba al centro -->
         <Button x:Name="ExitFull" IsVisible="False" Classes="secondary" Opacity="0.85" Click="OnFullScreen"
                 HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,6,0,0"
-                ToolTip.Tip="Salir de pantalla completa (F11)">
+                ToolTip.Tip="Mientras tanto, Windows+R, Alt+Tab y demás atajos van solo al servidor">
           <StackPanel Orientation="Horizontal" Spacing="6">
             <TextBlock Classes="icon" FontSize="16" Text="{x:Static app:Icons.Close}" />
             <TextBlock Text="Salir de pantalla completa · F11" VerticalAlignment="Center" />

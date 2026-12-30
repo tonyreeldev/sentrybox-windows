@@ -19,3 +19,11 @@ Pantalla que se ve cuando no hay servidor ni pestaña elegidos (en la Mac hoy es
 El README del repo público de la Mac ya tiene, debajo de «App nativa (SwiftUI)…», el párrafo «¿Usas Windows?» con el
 enlace a este repo (commit 391bf58 en tonyreeldev/sentrybox). **Copiarlo al README de ~/Documents/Sentrybox** antes de
 volver a correr scripts/publish-tree.sh, o se pierde.
+
+## Atajos del sistema a pantalla completa en VNC (30/12/2026, TR-DEV-WK)
+En Windows, Windows+R o Alt+Tab actuaban en el servidor y también en el equipo local; corregido en la 0.3.2
+(`Views/KeyboardCapture.cs`). **Comprobar en la Mac** si pasa lo mismo a pantalla completa con ⌘Tab, ⌘Espacio, etc.; si
+pasa, capturarlos con un CGEventTap (pide permiso de Accesibilidad) solo mientras la pantalla remota ocupa el monitor.
+
+## Disco más lleno en NAS (0.3.1, 15/12/2026)
+Llevar el arreglo del QNAP: ver «v0.3.1» en `docs/ESTADO.md`.
